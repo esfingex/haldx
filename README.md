@@ -42,6 +42,13 @@ cargo run  --manifest-path crates/haldx-tools/Cargo.toml -- \
   ./build/dev/bin/libdemo_cartridge.so
 ```
 
+Static analysis:
+
+```bash
+scripts/lint.sh          # clang-tidy, clippy, shellcheck, yamllint, format
+scripts/check.sh         # build + tests + lint + cargo test
+```
+
 ## What exists today
 
 - `libhaldx` — C ABI console: context, cartridge loading, tick/present loop,

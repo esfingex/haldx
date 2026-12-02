@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 cmake --preset dev
 cmake --build --preset dev
 ctest --preset dev
 
-scripts/format.sh --check
+scripts/lint.sh
 
 cargo test --manifest-path crates/haldx-tools/Cargo.toml
 

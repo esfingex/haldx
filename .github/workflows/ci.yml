@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+---
 name: CI
 
 on:
@@ -45,6 +46,22 @@ jobs:
         run: cargo test --manifest-path crates/haldx-tools/Cargo.toml
       - name: Format
         run: cargo fmt --manifest-path crates/haldx-tools/Cargo.toml --check
+
+  lint:
+    name: Static analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang-tidy clang-format shellcheck yamllint
+      - name: Install clippy
+        run: rustup component add clippy
+      - name: Configure (compile commands)
+        run: cmake --preset dev
+      - name: Lint
+        run: scripts/lint.sh
 
   format:
     name: Format
