@@ -47,6 +47,18 @@ host headers.
 is the goal. Duplicate implementations (C++ and Rust for the same feature) are
 architecture bugs.
 
+## Port kit (`haldx::port`)
+
+Reusable pieces that a cartridge would otherwise copy:
+
+| Target | Contents |
+|---|---|
+| `haldx::haldx_port` | `applyConfig()` key=value loader (search order + env precedence). |
+| `haldx::haldx_port_sdl` | `startSdlAudio()` / `stopSdlAudio()` feeding a `PcmMixer` from SDL3. |
+
+The PCM mixer (`haldx::port::PcmMixer`) is header-only and also lives here.
+Game-specific keys, voice setup, HLE and hooks stay in the cartridge.
+
 ## Graphics
 
 The console presents the game's **Direct3D 9 contract**. On Android the backend

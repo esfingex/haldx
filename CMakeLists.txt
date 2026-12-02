@@ -73,6 +73,45 @@ haldx_set_warnings(haldx)
 
 add_library(haldx::haldx ALIAS haldx)
 
+# ── Reusable port kit ───────────────────────────────────────────────────────
+# Generic pieces every cartridge would otherwise copy: configuration parsing
+# and the PCM mixer / SDL3 output. Game-specific keys, voices and HLE stay in
+# the cartridge.
+add_library(haldx_port STATIC
+    src/port/config.cpp
+)
+target_include_directories(haldx_port
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+    PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+target_link_libraries(haldx_port PUBLIC haldx::haldx PRIVATE ${CMAKE_DL_LIBS})
+haldx_set_warnings(haldx_port)
+add_library(haldx::port ALIAS haldx_port)
+
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(HALD_SDL3 QUIET sdl3)
+endif()
+if(HALD_SDL3_FOUND)
+    add_library(haldx_port_sdl STATIC
+        src/port/sdl_audio.cpp
+    )
+    target_include_directories(haldx_port_sdl
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+        PRIVATE ${HALD_SDL3_INCLUDE_DIRS}
+    )
+    target_link_directories(haldx_port_sdl PUBLIC ${HALD_SDL3_LIBRARY_DIRS})
+    target_link_libraries(haldx_port_sdl PUBLIC haldx_port ${HALD_SDL3_LIBRARIES})
+    haldx_set_warnings(haldx_port_sdl)
+    add_library(haldx::port_sdl ALIAS haldx_port_sdl)
+    message(STATUS "haldx: SDL3 audio port target enabled")
+endif()
+
 add_subdirectory(apps/console)
 
 if(HALD_X_BUILD_DEMO)
@@ -84,13 +123,20 @@ if(HALD_X_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
-install(TARGETS haldx
+install(TARGETS haldx haldx_port
     EXPORT haldxTargets
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
+if(TARGET haldx_port_sdl)
+    install(TARGETS haldx_port_sdl
+        EXPORT haldxTargets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    )
+endif()
 
 install(DIRECTORY include/haldx
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}

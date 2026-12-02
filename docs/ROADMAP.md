@@ -20,6 +20,7 @@ Gate: `ctest`, `cargo test`, format check, build on Linux and Windows x86.
 - Win32 HLE skeleton (kernel32/user32 subset) with a strict “unimplemented”
   path that names the import and guest return address.
 - Android platform backend (dlopen, AAudio, ANativeWindow) — compile-only first.
+- Port kit: generic config loader and SDL3 audio output (`haldx::port`).
 - Cartridge manifest (`haldx.cartridge`) and asset root.
 
 Gate: a guest entry point reaches a deterministic stub on both targets.
