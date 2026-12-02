@@ -1,0 +1,15 @@
+[package]
+name = "haldx-tools"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT"
+description = "Host-side tools for haldx cartridges"
+
+[lib]
+name = "haldx_tools"
+path = "src/lib.rs"
+
+[[bin]]
+name = "haldx-cartridge-check"
+path = "src/main.rs"

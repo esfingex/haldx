@@ -1,0 +1,37 @@
+# Build output
+/build/
+/build-*/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+*.ninja
+
+# Caches and isolation
+/.cache/
+/scratch/
+/.sandbox/
+/target/
+/crates/*/target/
+
+# Editors
+.idea/
+.vscode/
+*.user
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+*.log
+
+# Never commit game material or proprietary binaries
+*.exe
+*.dll
+*.bin
+*.big
+*.bun
+*.iso
+*.vp6
+*.mad
+*.asf
+!third_party/README.md

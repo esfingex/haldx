@@ -1,0 +1,58 @@
+# Roadmap
+
+Each milestone has a concrete verification gate before it is considered done.
+
+## v0.1 — Console skeleton (current)
+
+- [x] C ABI (`haldx/hal.h`, `haldx/cartridge.h`).
+- [x] Console context, cartridge loader, tick/present loop, logging.
+- [x] Demo cartridge (C++ + C guest stub).
+- [x] Null graphics backend behind a renderer seam.
+- [x] Rust cartridge inspector.
+- [x] Unit tests, Linux/Windows CI, formatting.
+- [x] ADRs and architecture documentation.
+
+Gate: `ctest`, `cargo test`, format check, build on Linux and Windows x86.
+
+## v0.2 — Platform services and HLE foundation
+
+- Files, threads, time and logging behind the C ABI.
+- Win32 HLE skeleton (kernel32/user32 subset) with a strict “unimplemented”
+  path that names the import and guest return address.
+- Android platform backend (dlopen, AAudio, ANativeWindow) — compile-only first.
+- Cartridge manifest (`haldx.cartridge`) and asset root.
+
+Gate: a guest entry point reaches a deterministic stub on both targets.
+
+## v0.3 — Graphics
+
+- DXVK backend behind the seam (device creation, swapchain, present).
+- Windows native D3D9 backend as oracle.
+- One white/clear frame from a cartridge on Windows and Android.
+
+Gate: frame capture parity between the D3D9 oracle and DXVK for the same scene.
+
+## v0.4 — Guest runtime
+
+- PE loader, guest memory, dispatch, TLS, threads.
+- Integrate the existing `pcrecomp` runtime and generated C.
+- First lifted function executes; difftest against the Windows host.
+
+Gate: the documented NFSU2 CRT boundary is reached on both targets.
+
+## v0.5 — NFSU2 cartridge
+
+- Boot, intro, menu, garage, race.
+- Widescreen/HUD, regional cars, input mapping.
+- Per-game hooks live in `games/nfsu2/`, not in the console.
+
+Gate: a scripted race reaches the same state as the Windows oracle.
+
+## v1.0 — Multi-game family
+
+- Second title from the same engine family as a cartridge.
+- Extract shared HLE/gfx work; delete per-game forks.
+- Document what is reusable and what is game-specific.
+
+Long-term, the same console can host other x86 PC games. That requires D3D8/
+DDraw/OpenGL backends and broader Win32 coverage; it is not a v1.0 promise.

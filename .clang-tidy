@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+Checks: >
+  -*,
+  bugprone-*,
+  performance-*,
+  portability-*,
+  modernize-*,
+  -modernize-use-trailing-return-type,
+  -modernize-avoid-c-arrays,
+  -modernize-macro-to-enum,
+  -modernize-redundant-void-arg,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-signed-bitwise
+WarningsAsErrors: ''
+HeaderFilterRegex: '.*'
+FormatStyle: file

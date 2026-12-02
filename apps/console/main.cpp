@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: MIT
+#include "haldx/cartridge.h"
+#include "haldx/hal.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+namespace {
+
+void stderr_logger(void* /*user*/, haldx_log_level level, const char* message) {
+    const char* name = "?";
+    switch (level) {
+    case HALDX_LOG_TRACE:
+        name = "trace";
+        break;
+    case HALDX_LOG_DEBUG:
+        name = "debug";
+        break;
+    case HALDX_LOG_INFO:
+        name = "info";
+        break;
+    case HALDX_LOG_WARN:
+        name = "warn";
+        break;
+    case HALDX_LOG_ERROR:
+        name = "error";
+        break;
+    }
+    std::fprintf(stderr, "[haldx][%s] %s\n", name, message != nullptr ? message : "");
+}
+
+void usage(const char* argv0) {
+    std::fprintf(stderr,
+                 "usage: %s --cartridge <path> [--ticks <n>]\n"
+                 "\n"
+                 "  --cartridge  shared library exporting %s\n"
+                 "  --ticks      frames to run (default: 3)\n",
+                 argv0, HALDX_CARTRIDGE_ENTRY);
+}
+
+bool parse_ticks(const char* text, uint64_t& out) {
+    char* end = nullptr;
+    const unsigned long long value = std::strtoull(text, &end, 10);
+    if (end == text || (end != nullptr && *end != '\0')) {
+        return false;
+    }
+    out = static_cast<uint64_t>(value);
+    return true;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    std::string cartridge_path;
+    uint64_t ticks = 3;
+
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--help" || arg == "-h") {
+            usage(argv[0]);
+            return 0;
+        }
+        if (arg == "--cartridge" && i + 1 < argc) {
+            cartridge_path = argv[++i];
+            continue;
+        }
+        if (arg == "--ticks" && i + 1 < argc) {
+            if (!parse_ticks(argv[++i], ticks)) {
+                std::fprintf(stderr, "haldx-console: invalid --ticks value\n");
+                return 2;
+            }
+            continue;
+        }
+        std::fprintf(stderr, "haldx-console: unknown argument '%s'\n", arg.c_str());
+        usage(argv[0]);
+        return 2;
+    }
+
+    if (cartridge_path.empty()) {
+        usage(argv[0]);
+        return 2;
+    }
+
+    haldx_config config{};
+    config.struct_size = sizeof(haldx_config);
+    config.log = stderr_logger;
+    config.flags = HALD_X_FLAG_HEADLESS;
+
+    haldx_ctx* ctx = haldx_create(&config);
+    if (ctx == nullptr) {
+        std::fprintf(stderr, "haldx-console: could not create the console context\n");
+        return 1;
+    }
+
+    std::printf("haldx %s (ABI %u)\n", haldx_version(), haldx_abi_version());
+
+    haldx_status status = haldx_load_cartridge(ctx, cartridge_path.c_str());
+    if (status != HALDX_OK) {
+        std::fprintf(stderr, "haldx-console: load failed: %s\n", haldx_status_string(status));
+        haldx_destroy(ctx);
+        return 1;
+    }
+
+    std::printf("cartridge: %s %s (%s)\n", haldx_cartridge_id(ctx), haldx_cartridge_version(ctx),
+                haldx_cartridge_name(ctx));
+
+    status = haldx_run(ctx, ticks);
+    if (status != HALDX_OK) {
+        std::fprintf(stderr, "haldx-console: run failed: %s\n", haldx_status_string(status));
+        haldx_unload_cartridge(ctx);
+        haldx_destroy(ctx);
+        return 1;
+    }
+
+    std::printf("frames: %llu\n", static_cast<unsigned long long>(haldx_frame_count(ctx)));
+
+    haldx_unload_cartridge(ctx);
+    haldx_destroy(ctx);
+    return 0;
+}
