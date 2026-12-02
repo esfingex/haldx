@@ -68,7 +68,7 @@ src/core/          console implementation (C++)
 src/gfx/           renderer seam (null backend in v0.1)
 apps/console/      headless console executable
 games/demo/        demo cartridge (C++ + C guest stub)
-games/nfsu2/       first real cartridge target (placeholder)
+games/nfsu2/       marker pointing to the external nfsu2-haldx cartridge
 crates/haldx-tools Rust host-side tooling
 docs/              architecture, ABI, cartridge, graphics, roadmap, ADRs
 ```

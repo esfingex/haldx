@@ -44,7 +44,8 @@ Gate: the documented NFSU2 CRT boundary is reached on both targets.
 
 - Boot, intro, menu, garage, race.
 - Widescreen/HUD, regional cars, input mapping.
-- Per-game hooks live in `games/nfsu2/`, not in the console.
+- Per-game hooks live in the external `nfsu2-haldx` cartridge, not in the
+  console.
 
 Gate: a scripted race reaches the same state as the Windows oracle.
 

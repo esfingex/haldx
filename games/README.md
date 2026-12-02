@@ -13,4 +13,5 @@ It must not contain game assets or proprietary binaries. Users provide their
 own legally owned files.
 
 - `demo/` — reference cartridge used by the tests.
-- `nfsu2/` — first real target (placeholder).
+- `nfsu2/` — marker only. The real NFSU2 cartridge lives in the separate
+  `nfsu2-haldx` project; game code must not be added here.
