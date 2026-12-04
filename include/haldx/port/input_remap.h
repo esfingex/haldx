@@ -21,8 +21,9 @@
 namespace haldx::port {
 
 struct InputRemap {
-    std::unordered_map<int, int> keys; // SDL scancode -> guest DIK
-    std::unordered_map<int, int> pad;  // SDL scancode -> pad button bit
+    std::unordered_map<int, int> keys;       // SDL scancode -> guest DIK
+    std::unordered_map<int, int> pad;        // SDL scancode -> pad button bit
+    std::unordered_map<int, int> padButtons; // SDL gamepad button -> guest pad bit
     bool log = false;
 };
 
@@ -84,10 +85,37 @@ inline void parseRemapList(const char* text, bool pad, InputRemap& remap) {
 
 } // namespace detail
 
-inline InputRemap parseInputRemap(const char* keymap, const char* padmap, bool log) {
+inline void parsePadButtonMap(const char* text, InputRemap& remap) {
+    if (text == nullptr) return;
+    const std::string rest(text);
+    size_t position = 0;
+    while (position < rest.size()) {
+        const size_t comma = rest.find(',', position);
+        const std::string entry = rest.substr(position, comma == std::string::npos ? std::string::npos : comma - position);
+        const size_t colon = entry.find(':');
+        if (colon != std::string::npos) {
+            const std::string name = detail::trimCopy(entry.substr(0, colon));
+            const std::string value = detail::trimCopy(entry.substr(colon + 1));
+            const SDL_GamepadButton button = SDL_GetGamepadButtonFromString(name.c_str());
+            char* end = nullptr;
+            const unsigned long bit = std::strtoul(value.c_str(), &end, 10);
+            if (button == SDL_GAMEPAD_BUTTON_INVALID) {
+                std::fprintf(stderr, "haldx: unknown gamepad button '%s'\n", name.c_str());
+            } else if (end != value.c_str() && bit < 16) {
+                remap.padButtons[button] = static_cast<int>(bit);
+            }
+        }
+        if (comma == std::string::npos) break;
+        position = comma + 1;
+    }
+    if (!remap.padButtons.empty()) std::fprintf(stderr, "haldx: %zu pad button remaps\n", remap.padButtons.size());
+}
+
+inline InputRemap parseInputRemap(const char* keymap, const char* padmap, const char* padbuttonmap, bool log) {
     InputRemap remap;
     detail::parseRemapList(keymap, false, remap);
     detail::parseRemapList(padmap, true, remap);
+    parsePadButtonMap(padbuttonmap, remap);
     remap.log = log;
     if (!remap.keys.empty()) std::fprintf(stderr, "haldx: %zu key remaps\n", remap.keys.size());
     if (!remap.pad.empty()) std::fprintf(stderr, "haldx: %zu pad remaps\n", remap.pad.size());
