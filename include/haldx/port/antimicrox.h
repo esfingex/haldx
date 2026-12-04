@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: MIT
+// Minimal AntiMicroX (.amgp) profile reader.
+//
+// AntiMicroX is used only as the graphical editor: the player reads the same
+// XML at runtime and injects the mapped guest keys itself, so AntiMicroX does
+// not need to stay running.
+//
+// Supported today: <button> and <dpadbutton> entries whose first slot uses
+// <mode>keyboard</mode>. Sticks/triggers/mouse/scripts are ignored.
+#pragma once
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <map>
+#include <string>
+
+namespace haldx::port {
+
+struct AntimicroxProfile {
+    // AntiMicroX button index (1=A, 2=B, 3=X, 4=Y, 5=LB, 6=RB, 7=Back,
+    // 8=Start, 9=LS, 10=RS) -> Qt key code.
+    std::map<int, int> buttons;
+    // D-pad index (1=up, 2=right, 3=down, 4=left) -> Qt key code.
+    std::map<int, int> dpad;
+    bool valid = false;
+};
+
+inline int qtKeyToDik(int code) {
+    switch (code) {
+    case 0x01000000: return 0x01; // Escape
+    case 0x01000001: return 0x0F; // Tab
+    case 0x01000003: return 0x0E; // Backspace
+    case 0x01000004:
+    case 0x01000005: return 0x1C; // Return / Enter
+    case 0x01000006: return 0xD2; // Insert
+    case 0x01000007: return 0xD3; // Delete
+    case 0x01000010: return 0xC7; // Home
+    case 0x01000011: return 0xCF; // End
+    case 0x01000012: return 0xCB; // Left
+    case 0x01000013: return 0xC8; // Up
+    case 0x01000014: return 0xCD; // Right
+    case 0x01000015: return 0xD0; // Down
+    case 0x01000016: return 0xC9; // PageUp
+    case 0x01000017: return 0xD1; // PageDown
+    case 0x01000020: return 0x2A; // Shift
+    case 0x01000021: return 0x1D; // Control
+    case 0x01000023: return 0x38; // Alt
+    default: break;
+    }
+    if (code >= 0x01000030 && code <= 0x0100003B) {
+        static const int fkeys[12] = {0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40,
+                                      0x41, 0x42, 0x43, 0x44, 0x57, 0x58};
+        return fkeys[code - 0x01000030];
+    }
+    if (code == 0x20) return 0x39; // Space
+    if (code >= 0x30 && code <= 0x39) {
+        return code == 0x30 ? 0x0B : (code - 0x31) + 0x02;
+    }
+    if (code >= 0x41 && code <= 0x5A) {
+        static const int letters[26] = {
+            0x1E, 0x30, 0x2E, 0x20, 0x12, 0x21, 0x22, 0x23, 0x17, 0x24, 0x25, 0x26, 0x32,
+            0x31, 0x18, 0x19, 0x10, 0x13, 0x1F, 0x14, 0x16, 0x2F, 0x11, 0x2D, 0x15, 0x2C};
+        return letters[code - 0x41];
+    }
+    return 0;
+}
+
+namespace detail {
+
+inline int firstKeyboardCode(const std::string& block) {
+    size_t position = 0;
+    while (true) {
+        const size_t mode = block.find("<mode>keyboard</mode>", position);
+        if (mode == std::string::npos) return 0;
+        const size_t code = block.rfind("<code>", mode);
+        if (code == std::string::npos) return 0;
+        const size_t end = block.find("</code>", code);
+        if (end == std::string::npos) return 0;
+        const std::string text = block.substr(code + 6, end - (code + 6));
+        char* parseEnd = nullptr;
+        const unsigned long value = std::strtoul(text.c_str(), &parseEnd, 0);
+        if (parseEnd != text.c_str()) return static_cast<int>(value);
+        position = mode + 20;
+    }
+}
+
+inline void parseBlocks(const std::string& xml, const char* tag, std::map<int, int>& out) {
+    const std::string open = std::string("<") + tag + " index=\"";
+    size_t position = 0;
+    while ((position = xml.find(open, position)) != std::string::npos) {
+        const size_t indexStart = position + open.size();
+        const size_t indexEnd = xml.find('"', indexStart);
+        if (indexEnd == std::string::npos) break;
+        const int index = std::atoi(xml.substr(indexStart, indexEnd - indexStart).c_str());
+        const std::string close = std::string("</") + tag + ">";
+        const size_t blockEnd = xml.find(close, indexEnd);
+        if (blockEnd == std::string::npos) break;
+        const std::string block = xml.substr(indexEnd, blockEnd - indexEnd);
+        const int code = firstKeyboardCode(block);
+        if (index > 0 && code != 0) out[index] = code;
+        position = blockEnd + close.size();
+    }
+}
+
+} // namespace detail
+
+inline AntimicroxProfile loadAntimicroxProfile(const std::string& path) {
+    AntimicroxProfile profile;
+    std::ifstream file(path);
+    if (!file) return profile;
+    const std::string xml((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    detail::parseBlocks(xml, "button", profile.buttons);
+    detail::parseBlocks(xml, "dpadbutton", profile.dpad);
+    profile.valid = !profile.buttons.empty() || !profile.dpad.empty();
+    return profile;
+}
+
+} // namespace haldx::port
