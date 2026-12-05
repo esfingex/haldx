@@ -8,7 +8,12 @@
 #include <string>
 #include <vector>
 
-#ifdef __linux__
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#elif defined(__linux__)
 #include <unistd.h>
 #endif
 
@@ -51,7 +56,13 @@ const ConfigKey* lookup(const ConfigKey* keys, std::size_t count, const std::str
 
 std::string executableDirectory(const char* argv0) {
     std::string path;
-#ifdef __linux__
+#if defined(_WIN32)
+    char buffer[MAX_PATH];
+    const DWORD length = ::GetModuleFileNameA(nullptr, buffer, static_cast<DWORD>(sizeof(buffer)));
+    if (length > 0 && length < sizeof(buffer)) {
+        path.assign(buffer, static_cast<size_t>(length));
+    }
+#elif defined(__linux__)
     char buffer[4096];
     const ssize_t length = ::readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
     if (length > 0) {
@@ -61,7 +72,7 @@ std::string executableDirectory(const char* argv0) {
     if (path.empty() && argv0 != nullptr) {
         path = argv0;
     }
-    const size_t slash = path.find_last_of('/');
+    const size_t slash = path.find_last_of("/\\");
     if (slash == std::string::npos) {
         return ".";
     }
@@ -88,7 +99,13 @@ std::string findConfig(const char* argv0, const ConfigOptions& options) {
             return candidate;
         }
     }
-    if (const char* home = std::getenv("HOME")) {
+    const char* home = std::getenv("HOME");
+#if defined(_WIN32)
+    if (home == nullptr || home[0] == '\0') {
+        home = std::getenv("USERPROFILE");
+    }
+#endif
+    if (home != nullptr && home[0] != '\0') {
         const char* xdg = std::getenv("XDG_CONFIG_HOME");
         const std::string base =
             (xdg && xdg[0] != '\0') ? std::string(xdg) : std::string(home) + "/.config";
@@ -147,8 +164,15 @@ std::string applyConfig(const char* argv0, const ConfigKey* keys, std::size_t ke
             continue;
         }
         if (std::getenv(key->environment) == nullptr) {
-            ::setenv(key->environment, value.c_str(), 1);
-            ++applied;
+#if defined(_WIN32)
+            if (_putenv_s(key->environment, value.c_str()) == 0) {
+                ++applied;
+            }
+#else
+            if (::setenv(key->environment, value.c_str(), 1) == 0) {
+                ++applied;
+            }
+#endif
         }
     }
     std::fprintf(stderr, "haldx: config %s (%u keys)\n", path.c_str(), applied);

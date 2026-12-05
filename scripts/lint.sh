@@ -17,7 +17,27 @@ if ((${#cpp_files[@]})); then
         echo "lint: clang-tidy not found" >&2
         exit 1
     fi
-    clang-tidy -p build/dev --quiet --warnings-as-errors='*' "${cpp_files[@]}"
+    # Optional targets (SDL3) are absent on some hosts. Lint only translation
+    # units that the configured build actually knows about instead of feeding
+    # clang-tidy a file without flags and headers.
+    mapfile -t cpp_files < <(python3 - "${cpp_files[@]}" <<'PY'
+import json
+import os
+import sys
+
+with open("build/dev/compile_commands.json", encoding="utf-8") as handle:
+    entries = json.load(handle)
+compiled = {os.path.realpath(entry["file"]) for entry in entries}
+for path in sys.argv[1:]:
+    if os.path.realpath(path) in compiled:
+        print(path)
+    else:
+        print(f"lint: skipping {path} (not in compile_commands.json)", file=sys.stderr)
+PY
+)
+    if ((${#cpp_files[@]})); then
+        clang-tidy -p build/dev --quiet --warnings-as-errors='*' "${cpp_files[@]}"
+    fi
 fi
 
 if ! command -v cargo >/dev/null 2>&1; then

@@ -6,7 +6,9 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#if !defined(_WIN32)
 #include <dlfcn.h>
+#endif
 #include <haldx/port/audio_resampler.h>
 #include <haldx/runtime/graphics_cache.h>
 #include <memory>
@@ -14,6 +16,16 @@
 #include <utility>
 #include <vector>
 namespace haldx::port {
+namespace detail {
+inline void* resolveProcessSymbol(const char* name) {
+#if defined(_WIN32)
+    (void)name;
+    return nullptr; // The generic path is used; the cartridge can still hook.
+#else
+    return dlsym(RTLD_DEFAULT, name);
+#endif
+}
+} // namespace detail
 struct PcmVoice {
     std::vector<uint8_t> samples;
     unsigned channels = 2, bits = 16, rate = 48000;
@@ -124,7 +136,7 @@ public:
                 acquired = true;
                 break;
             }
-#if defined(__aarch64__)
+#if defined(__aarch64__) && !defined(_MSC_VER)
             asm volatile("yield");
 #endif
         }
@@ -151,7 +163,7 @@ public:
                                          std::memory_order_relaxed);
             static auto s_render_voice = reinterpret_cast<int (*)(
                 float*, uint32_t, const VoiceDesc*, const float*, uint32_t, uint32_t, double*)>(
-                dlsym(RTLD_DEFAULT, "nfs_audio_mixer_render_voice"));
+                detail::resolveProcessSymbol("nfs_audio_mixer_render_voice"));
             if (s_render_voice) {
                 VoiceDesc desc;
                 desc.samples = voice->samples.data();
@@ -215,7 +227,7 @@ public:
                     static auto s_simd_resample =
                         reinterpret_cast<void (*)(const float*, const float*, const float*,
                                                   const float*, float, float*, float*)>(
-                            dlsym(RTLD_DEFAULT, "nfs_audio_resample_sinc_simd"));
+                            detail::resolveProcessSymbol("nfs_audio_resample_sinc_simd"));
                     if (s_simd_resample) {
                         s_simd_resample(samples_l, samples_r, kernel.weights[index].data(),
                                         kernel.weights[index + 1].data(), blend, &left, &right);
@@ -235,7 +247,7 @@ public:
                     static auto s_render_linear = reinterpret_cast<int (*)(
                         float*, uint32_t, const uint8_t*, uint32_t, uint32_t, size_t, double,
                         double, int, float, float, double*)>(
-                        dlsym(RTLD_DEFAULT, "nfs_audio_mixer_render_linear"));
+                        detail::resolveProcessSymbol("nfs_audio_mixer_render_linear"));
                     if (s_render_linear) {
                         double next_pos = cur_pos;
                         int still = s_render_linear(
@@ -260,7 +272,7 @@ public:
             }
         }
         static auto s_clamp_stats = reinterpret_cast<void (*)(float*, size_t, float*, uint64_t*)>(
-            dlsym(RTLD_DEFAULT, "nfs_audio_mixer_clamp_and_stats"));
+            detail::resolveProcessSymbol("nfs_audio_mixer_clamp_and_stats"));
         if (s_clamp_stats) {
             s_clamp_stats(output, static_cast<size_t>(frames) * 2, &peakAmplitude, &clippedSamples);
         } else {
@@ -281,7 +293,7 @@ public:
             return;
         static auto s_advance_voices =
             reinterpret_cast<void (*)(VoiceAdvanceState*, size_t, uint32_t)>(
-                dlsym(RTLD_DEFAULT, "nfs_audio_mixer_advance_voices"));
+                detail::resolveProcessSymbol("nfs_audio_mixer_advance_voices"));
         if (s_advance_voices) {
             std::array<VoiceAdvanceState, 128> batch{};
             std::array<PcmVoice*, 128> active_ptrs{};

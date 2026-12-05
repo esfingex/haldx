@@ -2,6 +2,7 @@
 #include "haldx/cartridge.h"
 #include "haldx/hal.h"
 
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -41,9 +42,13 @@ void usage(const char* argv0) {
 }
 
 bool parse_ticks(const char* text, uint64_t& out) {
+    if (text == nullptr || text[0] == '\0' || text[0] == '-') {
+        return false;
+    }
+    errno = 0;
     char* end = nullptr;
     const unsigned long long value = std::strtoull(text, &end, 10);
-    if (end == text || (end != nullptr && *end != '\0')) {
+    if (end == text || (end != nullptr && *end != '\0') || errno == ERANGE) {
         return false;
     }
     out = static_cast<uint64_t>(value);

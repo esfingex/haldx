@@ -95,6 +95,17 @@ find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
     pkg_check_modules(HALD_SDL3 QUIET sdl3)
 endif()
+if(NOT HALD_SDL3_FOUND)
+    # Windows and vcpkg installations usually provide SDL3Config.cmake instead
+    # of a pkg-config file.
+    find_package(SDL3 CONFIG QUIET)
+    if(SDL3_FOUND)
+        set(HALD_SDL3_FOUND TRUE)
+        set(HALD_SDL3_INCLUDE_DIRS "")
+        set(HALD_SDL3_LIBRARY_DIRS "")
+        set(HALD_SDL3_LIBRARIES SDL3::SDL3)
+    endif()
+endif()
 if(HALD_SDL3_FOUND)
     add_library(haldx_port_sdl STATIC
         src/port/sdl_audio.cpp
