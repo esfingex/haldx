@@ -10,6 +10,8 @@
 // Supported today: <button> and <dpadbutton> entries whose first slot uses
 // <mode>keyboard</mode>. Sticks/triggers/mouse/scripts are ignored.
 
+#include <cerrno>
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -174,8 +176,10 @@ inline int firstKeyboardCode(const std::string& block) {
             return 0;
         const std::string text = block.substr(code + 6, end - (code + 6));
         char* parseEnd = nullptr;
+        errno = 0;
         const unsigned long value = std::strtoul(text.c_str(), &parseEnd, 0);
-        if (parseEnd != text.c_str())
+        if (parseEnd != text.c_str() && *parseEnd == '\0' && errno != ERANGE &&
+            value <= static_cast<unsigned long>(INT_MAX))
             return static_cast<int>(value);
         position = mode + 20;
     }
@@ -189,15 +193,22 @@ inline void parseBlocks(const std::string& xml, const char* tag, std::map<int, i
         const size_t indexEnd = xml.find('"', indexStart);
         if (indexEnd == std::string::npos)
             break;
-        const int index = std::atoi(xml.substr(indexStart, indexEnd - indexStart).c_str());
         const std::string close = std::string("</") + tag + ">";
         const size_t blockEnd = xml.find(close, indexEnd);
         if (blockEnd == std::string::npos)
             break;
-        const std::string block = xml.substr(indexEnd, blockEnd - indexEnd);
-        const int code = firstKeyboardCode(block);
-        if (index > 0 && code != 0)
-            out[index] = code;
+        const std::string indexText = xml.substr(indexStart, indexEnd - indexStart);
+        char* parseEnd = nullptr;
+        errno = 0;
+        const long parsedIndex = std::strtol(indexText.c_str(), &parseEnd, 10);
+        const bool validIndex = parseEnd != indexText.c_str() && *parseEnd == '\0' &&
+                                errno != ERANGE && parsedIndex > 0 && parsedIndex <= INT_MAX;
+        if (validIndex) {
+            const std::string block = xml.substr(indexEnd, blockEnd - indexEnd);
+            const int code = firstKeyboardCode(block);
+            if (code != 0)
+                out[static_cast<int>(parsedIndex)] = code;
+        }
         position = blockEnd + close.size();
     }
 }

@@ -41,6 +41,15 @@ const char* kProfileXml =
     "      </slot>\n"
     "    </slots>\n"
     "  </dpadbutton>\n"
+    "  <button index=\"not-a-number\">\n"
+    "    <slots><slot><code>0x4d</code><mode>keyboard</mode></slot></slots>\n"
+    "  </button>\n"
+    "  <dpadbutton index=\"999999999999999999999\">\n"
+    "    <slots><slot><code>0x11000015</code><mode>keyboard</mode></slot></slots>\n"
+    "  </dpadbutton>\n"
+    "  <button index=\"4\">\n"
+    "    <slots><slot><code>0x4dzzz</code><mode>keyboard</mode></slot></slots>\n"
+    "  </button>\n"
     "</root>\n";
 
 } // namespace
@@ -76,12 +85,15 @@ int main() {
     const haldx::port::AntimicroxProfile profile =
         haldx::port::loadAntimicroxProfile(path.string());
     HALDX_CHECK(profile.valid);
+    HALDX_CHECK(profile.buttons.size() == 2);
+    HALDX_CHECK(profile.dpad.size() == 1);
     HALDX_CHECK(profile.buttons.find(1) != profile.buttons.end());
     HALDX_CHECK(profile.buttons.at(1) == 0x11000015);
     HALDX_CHECK(haldx::port::qtKeyToDik(profile.buttons.at(1)) == 0x50);
     HALDX_CHECK(profile.buttons.find(3) != profile.buttons.end());
     HALDX_CHECK(profile.buttons.at(3) == 0x4d);
     HALDX_CHECK(haldx::port::qtKeyToDik(profile.buttons.at(3)) == 0x32);
+    HALDX_CHECK(profile.buttons.find(4) == profile.buttons.end());
     HALDX_CHECK(profile.dpad.find(2) != profile.dpad.end());
     HALDX_CHECK(profile.dpad.at(2) == 0x11000014);
     HALDX_CHECK(haldx::port::qtKeyToDik(profile.dpad.at(2)) == 0x4D);
