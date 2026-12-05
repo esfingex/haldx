@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-#pragma once
-#include <stdint.h>
+#ifndef HALDX_RUNTIME_GRAPHICS_CACHE_H
+#define HALDX_RUNTIME_GRAPHICS_CACHE_H
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -24,7 +25,7 @@ typedef struct AsyncCompilerEngine AsyncCompilerEngine;
 AsyncCompilerEngine* nfs_async_compiler_create(uint32_t worker_count, uint64_t perf_core_mask);
 void nfs_async_compiler_destroy(AsyncCompilerEngine* compiler);
 int nfs_async_compiler_submit(AsyncCompilerEngine* compiler, uint64_t pipeline_hash,
-                             uint32_t priority, const uint8_t* data, size_t size);
+                              uint32_t priority, const uint8_t* data, size_t size);
 int nfs_async_compiler_status(AsyncCompilerEngine* compiler, uint64_t pipeline_hash);
 uint64_t nfs_async_compiler_completed_count(AsyncCompilerEngine* compiler);
 
@@ -65,8 +66,8 @@ void nfs_camera_cull_set_back_distance(float dist);
 float nfs_camera_cull_get_back_distance(void);
 void nfs_camera_cull_set_far_distance(float dist);
 float nfs_camera_cull_get_far_distance(void);
-void nfs_camera_cull_update_camera(float pos_x, float pos_y, float pos_z,
-                                   float fwd_x, float fwd_y, float fwd_z);
+void nfs_camera_cull_update_camera(float pos_x, float pos_y, float pos_z, float fwd_x, float fwd_y,
+                                   float fwd_z);
 void nfs_camera_cull_update_view(const float* view_ptr);
 void nfs_camera_cull_update_proj(const float* proj_ptr);
 void nfs_camera_cull_update_world(const float* world_ptr);
@@ -93,7 +94,8 @@ typedef struct D3DVertexElement9Raw {
 
 uint32_t nfs_d3d9_get_stream_stride(const D3DVertexElement9Raw* elements, uint32_t stream);
 uint64_t nfs_d3d9_hash_vertex_declaration(const D3DVertexElement9Raw* elements);
-uint32_t nfs_d3d9_fvf_to_declaration(uint32_t fvf, D3DVertexElement9Raw* out_elements, uint32_t max_count);
+uint32_t nfs_d3d9_fvf_to_declaration(uint32_t fvf, D3DVertexElement9Raw* out_elements,
+                                     uint32_t max_count);
 
 // Audio Engine Batch Voice Advancement
 typedef struct VoiceAdvanceState {
@@ -109,9 +111,14 @@ typedef struct VoiceAdvanceState {
 void nfs_audio_mixer_advance_voices(VoiceAdvanceState* voices, size_t voice_count, uint32_t frames);
 
 // DirectSound Buffer Cursor & Lock Calculations
-void nfs_dsound_calc_cursors(double position_frames, uint32_t block_align, uint32_t total_bytes, uint32_t sample_rate, uint32_t* out_play, uint32_t* out_write);
-int nfs_dsound_calc_lock_slices(uint32_t total_bytes, uint32_t offset, uint32_t length, uint32_t flags, uint32_t current_play_bytes, uint32_t sample_rate, uint32_t block_align, uint32_t* out_offset, uint32_t* out_first_bytes, uint32_t* out_second_bytes);
-void nfs_dsound_calc_volume_pan_gains(int32_t volume_m_b, int32_t pan_m_b, float* out_left, float* out_right);
+void nfs_dsound_calc_cursors(double position_frames, uint32_t block_align, uint32_t total_bytes,
+                             uint32_t sample_rate, uint32_t* out_play, uint32_t* out_write);
+int nfs_dsound_calc_lock_slices(uint32_t total_bytes, uint32_t offset, uint32_t length,
+                                uint32_t flags, uint32_t current_play_bytes, uint32_t sample_rate,
+                                uint32_t block_align, uint32_t* out_offset,
+                                uint32_t* out_first_bytes, uint32_t* out_second_bytes);
+void nfs_dsound_calc_volume_pan_gains(int32_t volume_m_b, int32_t pan_m_b, float* out_left,
+                                      float* out_right);
 
 // Decoded DynamicThunk Bytecode Cache & JIT
 typedef size_t (*RecompLookupFn)(uint32_t);
@@ -163,25 +170,13 @@ typedef struct VoiceDesc {
     float gain_r;
 } VoiceDesc;
 
-int nfs_audio_mixer_render_voice(
-    float* output,
-    uint32_t frames,
-    const VoiceDesc* desc,
-    const float* kernel_weights,
-    uint32_t num_phases,
-    uint32_t num_taps,
-    double* out_pos
-);
+int nfs_audio_mixer_render_voice(float* output, uint32_t frames, const VoiceDesc* desc,
+                                 const float* kernel_weights, uint32_t num_phases,
+                                 uint32_t num_taps, double* out_pos);
 
-void nfs_audio_resample_sinc_simd(
-    const float* samples_left,
-    const float* samples_right,
-    const float* weights_curr,
-    const float* weights_next,
-    float blend,
-    float* out_left,
-    float* out_right
-);
+void nfs_audio_resample_sinc_simd(const float* samples_left, const float* samples_right,
+                                  const float* weights_curr, const float* weights_next, float blend,
+                                  float* out_left, float* out_right);
 
 // OpenGL / GLES Rendering Optimizer
 int nfs_gl_filter_enable(uint32_t cap_idx, int enabled);
@@ -194,30 +189,38 @@ int nfs_gl_filter_bind_buffer(uint32_t target, uint32_t buffer);
 int nfs_gl_filter_viewport(int x, int y, int w, int h);
 void nfs_gl_filter_invalidate(void);
 
-int nfs_dxt_decode_rgba8(uint32_t mode, uint32_t width, uint32_t height,
-                         const uint8_t* raw, size_t raw_size, uint8_t* out_rgba);
-int nfs_tex_dxt1_decode_fast(uint32_t width, uint32_t height, const uint8_t* src, size_t src_len, uint8_t* dst_rgba);
-int nfs_tex_dxt3_decode_fast(uint32_t width, uint32_t height, const uint8_t* src, size_t src_len, uint8_t* dst_rgba);
-int nfs_tex_dxt5_decode_fast(uint32_t width, uint32_t height, const uint8_t* src, size_t src_len, uint8_t* dst_rgba);
+int nfs_dxt_decode_rgba8(uint32_t mode, uint32_t width, uint32_t height, const uint8_t* raw,
+                         size_t raw_size, uint8_t* out_rgba);
+int nfs_tex_dxt1_decode_fast(uint32_t width, uint32_t height, const uint8_t* src, size_t src_len,
+                             uint8_t* dst_rgba);
+int nfs_tex_dxt3_decode_fast(uint32_t width, uint32_t height, const uint8_t* src, size_t src_len,
+                             uint8_t* dst_rgba);
+int nfs_tex_dxt5_decode_fast(uint32_t width, uint32_t height, const uint8_t* src, size_t src_len,
+                             uint8_t* dst_rgba);
 
 void nfs_gl_program_cache_init(const char* cache_dir);
-int nfs_gl_program_cache_load(uint64_t shader_hash, uint8_t** out_binary,
-                              size_t* out_size, uint32_t* out_format);
-int nfs_gl_program_cache_save(uint64_t shader_hash, uint32_t binary_format,
-                              const uint8_t* data, size_t size);
+int nfs_gl_program_cache_load(uint64_t shader_hash, uint8_t** out_binary, size_t* out_size,
+                              uint32_t* out_format);
+int nfs_gl_program_cache_save(uint64_t shader_hash, uint32_t binary_format, const uint8_t* data,
+                              size_t size);
 void nfs_gl_program_cache_free_buffer(uint8_t* buf, size_t size);
 
 int nfs_gl_vbo_ring_alloc(size_t bytes, size_t* out_offset);
 void nfs_gl_vbo_ring_reset(void);
 
 // High-Performance Rust Guest Memory Heap Manager
-int rust_guest_heap_init(uint32_t first_arena, uint32_t first_arena_size, uint32_t second_arena, uint32_t second_arena_size);
+int rust_guest_heap_init(uint32_t first_arena, uint32_t first_arena_size, uint32_t second_arena,
+                         uint32_t second_arena_size);
 uint32_t rust_guest_heap_create(uint32_t options, uint32_t initial, uint32_t maximum);
 int rust_guest_heap_destroy(uint32_t heap_id);
-uint32_t rust_guest_heap_alloc(uint32_t heap_id, uint32_t flags, uint32_t bytes, uint32_t* out_commit_cap, uint32_t* out_commit_slack, int* out_exception);
+uint32_t rust_guest_heap_alloc(uint32_t heap_id, uint32_t flags, uint32_t bytes,
+                               uint32_t* out_commit_cap, uint32_t* out_commit_slack,
+                               int* out_exception);
 int rust_guest_heap_free(uint32_t heap_id, uint32_t address);
 uint32_t rust_guest_heap_size(uint32_t heap_id, uint32_t address);
-uint32_t rust_guest_heap_realloc(uint32_t heap_id, uint32_t flags, uint32_t address, uint32_t bytes, uint32_t* out_commit_cap, uint32_t* out_commit_slack, uint32_t* out_old_requested, int* out_is_in_place);
+uint32_t rust_guest_heap_realloc(uint32_t heap_id, uint32_t flags, uint32_t address, uint32_t bytes,
+                                 uint32_t* out_commit_cap, uint32_t* out_commit_slack,
+                                 uint32_t* out_old_requested, int* out_is_in_place);
 
 // Direct Pure Rust OpenGL ES Backend & Native Presentation
 int nfs_native_gles_init(void);
@@ -232,9 +235,15 @@ int nfs_native_gles_set_transform(uint32_t state, const float* matrix);
 int nfs_native_gles_set_render_state(uint32_t state, uint32_t value);
 int nfs_native_gles_set_texture(uint32_t stage, uint32_t texture_id);
 int nfs_native_gles_draw_primitive(uint32_t prim_type, uint32_t start_vertex, uint32_t prim_count);
-int nfs_native_gles_draw_indexed(uint32_t prim_type, int base_vertex_index, uint32_t min_vertex_index, uint32_t num_vertices, uint32_t start_index, uint32_t prim_count);
-int nfs_native_gles_draw_primitive_up(uint32_t prim_type, uint32_t prim_count, const void* vertex_data, uint32_t stride);
-int nfs_native_gles_draw_indexed_primitive_up(uint32_t prim_type, uint32_t min_vertex_index, uint32_t num_vertices, uint32_t prim_count, const void* index_data, uint32_t index_format, const void* vertex_data, uint32_t stride);
+int nfs_native_gles_draw_indexed(uint32_t prim_type, int base_vertex_index,
+                                 uint32_t min_vertex_index, uint32_t num_vertices,
+                                 uint32_t start_index, uint32_t prim_count);
+int nfs_native_gles_draw_primitive_up(uint32_t prim_type, uint32_t prim_count,
+                                      const void* vertex_data, uint32_t stride);
+int nfs_native_gles_draw_indexed_primitive_up(uint32_t prim_type, uint32_t min_vertex_index,
+                                              uint32_t num_vertices, uint32_t prim_count,
+                                              const void* index_data, uint32_t index_format,
+                                              const void* vertex_data, uint32_t stride);
 void nfs_native_gles_get_stats(uint64_t* out_total_draws);
 
 // Direct Pure Rust Vulkan Backend & Native Presentation
@@ -250,11 +259,17 @@ int nfs_native_vk_set_transform(uint32_t state, const float* matrix);
 int nfs_native_vk_set_render_state(uint32_t state, uint32_t value);
 int nfs_native_vk_set_texture(uint32_t stage, uint32_t texture_id);
 int nfs_native_vk_draw_primitive(uint32_t prim_type, uint32_t start_vertex, uint32_t prim_count);
-int nfs_native_vk_draw_indexed(uint32_t prim_type, int base_vertex, uint32_t min_idx, uint32_t num_vtx, uint32_t start_idx, uint32_t prim_count);
-int nfs_native_vk_draw_primitive_up(uint32_t prim_type, uint32_t prim_count, const void* vertex_data, uint32_t stride);
-int nfs_native_vk_draw_indexed_primitive_up(uint32_t prim_type, uint32_t min_vertex_index, uint32_t num_vertices, uint32_t prim_count, const void* index_data, uint32_t index_format, const void* vertex_data, uint32_t stride);
+int nfs_native_vk_draw_indexed(uint32_t prim_type, int base_vertex, uint32_t min_idx,
+                               uint32_t num_vtx, uint32_t start_idx, uint32_t prim_count);
+int nfs_native_vk_draw_primitive_up(uint32_t prim_type, uint32_t prim_count,
+                                    const void* vertex_data, uint32_t stride);
+int nfs_native_vk_draw_indexed_primitive_up(uint32_t prim_type, uint32_t min_vertex_index,
+                                            uint32_t num_vertices, uint32_t prim_count,
+                                            const void* index_data, uint32_t index_format,
+                                            const void* vertex_data, uint32_t stride);
 void nfs_native_vk_get_stats(uint64_t* out_total_draws);
 
 #ifdef __cplusplus
 }
 #endif
+#endif /* HALDX_RUNTIME_GRAPHICS_CACHE_H */

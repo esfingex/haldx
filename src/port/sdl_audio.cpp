@@ -4,15 +4,12 @@
 // The cartridge owns the PCM mixer (DirectSound HLE, synthesis, streaming);
 // the console provides the physical output. Keeping this here means a new game
 // reuses the same mixer -> SDL3 path instead of copying the desktop glue.
-#include <haldx/port/sdl_audio.h>
-
 #include <SDL3/SDL.h>
-
 #include <atomic>
 #include <cstdio>
-#include <vector>
-
 #include <haldx/port/audio_mixer.h>
+#include <haldx/port/sdl_audio.h>
+#include <vector>
 
 namespace haldx::port {
 
@@ -58,11 +55,10 @@ bool startSdlAudio(PcmMixer& mixer, AudioRenderedCallback rendered) {
     spec.channels = 2;
     spec.freq = 48000;
 
-    g_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec,
-                                         renderAudio, nullptr);
+    g_stream =
+        SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, renderAudio, nullptr);
     if (g_stream == nullptr) {
-        std::fprintf(stderr, "haldx: SDL_OpenAudioDeviceStream failed: %s\n",
-                     SDL_GetError());
+        std::fprintf(stderr, "haldx: SDL_OpenAudioDeviceStream failed: %s\n", SDL_GetError());
         return false;
     }
 
@@ -81,8 +77,7 @@ bool startSdlAudio(PcmMixer& mixer, AudioRenderedCallback rendered) {
     g_mixer->rate = static_cast<unsigned>(spec.freq);
     g_running.store(true, std::memory_order_release);
     if (!SDL_ResumeAudioStreamDevice(g_stream)) {
-        std::fprintf(stderr, "haldx: SDL_ResumeAudioStreamDevice failed: %s\n",
-                     SDL_GetError());
+        std::fprintf(stderr, "haldx: SDL_ResumeAudioStreamDevice failed: %s\n", SDL_GetError());
         g_running.store(false, std::memory_order_release);
         SDL_DestroyAudioStream(g_stream);
         g_stream = nullptr;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-#pragma once
+#ifndef HALDX_PORT_SDL_AUDIO_H
+#define HALDX_PORT_SDL_AUDIO_H
 
 namespace haldx::port {
 
@@ -15,3 +16,4 @@ bool startSdlAudio(PcmMixer& mixer, AudioRenderedCallback rendered = nullptr);
 void stopSdlAudio();
 
 } // namespace haldx::port
+#endif /* HALDX_PORT_SDL_AUDIO_H */

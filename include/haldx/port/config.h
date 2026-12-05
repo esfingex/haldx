@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-#pragma once
+#ifndef HALDX_PORT_CONFIG_H
+#define HALDX_PORT_CONFIG_H
 
 #include <cstddef>
 #include <string>
@@ -24,9 +25,8 @@ struct ConfigOptions {
 
 // Applies the first configuration file found to the process environment and
 // returns its path, or an empty string when no file exists.
-std::string applyConfig(const char* argv0,
-                        const ConfigKey* keys,
-                        std::size_t key_count,
+std::string applyConfig(const char* argv0, const ConfigKey* keys, std::size_t key_count,
                         const ConfigOptions& options = {});
 
 } // namespace haldx::port
+#endif /* HALDX_PORT_CONFIG_H */

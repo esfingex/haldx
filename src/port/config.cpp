@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
-#include <haldx/port/config.h>
-
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <haldx/port/config.h>
 #include <string>
 #include <vector>
 
@@ -27,9 +26,8 @@ std::string trim(std::string value) {
         --last;
     }
     value = value.substr(first, last - first);
-    if (value.size() >= 2 &&
-        ((value.front() == '"' && value.back() == '"') ||
-         (value.front() == '\'' && value.back() == '\''))) {
+    if (value.size() >= 2 && ((value.front() == '"' && value.back() == '"') ||
+                              (value.front() == '\'' && value.back() == '\''))) {
         value = value.substr(1, value.size() - 2);
     }
     return value;
@@ -92,10 +90,9 @@ std::string findConfig(const char* argv0, const ConfigOptions& options) {
     }
     if (const char* home = std::getenv("HOME")) {
         const char* xdg = std::getenv("XDG_CONFIG_HOME");
-        const std::string base = (xdg && xdg[0] != '\0') ? std::string(xdg)
-                                                          : std::string(home) + "/.config";
-        const std::string userConfig =
-            base + "/" + options.xdg_subdirectory + "/player.conf";
+        const std::string base =
+            (xdg && xdg[0] != '\0') ? std::string(xdg) : std::string(home) + "/.config";
+        const std::string userConfig = base + "/" + options.xdg_subdirectory + "/player.conf";
         if (readable(userConfig)) {
             return userConfig;
         }
@@ -105,14 +102,12 @@ std::string findConfig(const char* argv0, const ConfigOptions& options) {
 
 } // namespace
 
-std::string applyConfig(const char* argv0,
-                        const ConfigKey* keys,
-                        std::size_t key_count,
+std::string applyConfig(const char* argv0, const ConfigKey* keys, std::size_t key_count,
                         const ConfigOptions& options) {
     if (keys == nullptr && key_count != 0) {
         return {};
     }
-    const std::string path = findConfig(argv0, options);
+    std::string path = findConfig(argv0, options);
     if (path.empty()) {
         return {};
     }
@@ -140,16 +135,15 @@ std::string applyConfig(const char* argv0,
         }
         const size_t equals = line.find('=');
         if (equals == std::string::npos) {
-            std::fprintf(stderr, "haldx: %s:%u: expected key=value\n",
-                         path.c_str(), lineNumber);
+            std::fprintf(stderr, "haldx: %s:%u: expected key=value\n", path.c_str(), lineNumber);
             continue;
         }
         const std::string name = lowercase(trim(line.substr(0, equals)));
         const std::string value = trim(line.substr(equals + 1));
         const ConfigKey* key = lookup(keys, key_count, name);
         if (key == nullptr) {
-            std::fprintf(stderr, "haldx: %s:%u: unknown key '%s'\n",
-                         path.c_str(), lineNumber, name.c_str());
+            std::fprintf(stderr, "haldx: %s:%u: unknown key '%s'\n", path.c_str(), lineNumber,
+                         name.c_str());
             continue;
         }
         if (std::getenv(key->environment) == nullptr) {
