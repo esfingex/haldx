@@ -27,8 +27,8 @@ haldx uses the **C ABI** at every module boundary because it is:
    until unload/destroy.
 7. **Explicit thread-safety.** v0.1 is single-threaded: all calls on a context
    come from the same thread.
-8. **Exported symbols only.** `-fvisibility=hidden` plus `HALD_X_API` (or
-   `HALD_X_CARTRIDGE_API` for the cartridge entry point).
+8. **Exported symbols only.** `-fvisibility=hidden` plus `HALDX_API` (or
+   `HALDX_CARTRIDGE_API` for the cartridge entry point).
 9. **Versioning.** `HALD_X_ABI_VERSION` bumps only for incompatible changes;
    additive fields use `struct_size`.
 

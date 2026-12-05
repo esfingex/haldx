@@ -56,6 +56,9 @@ scripts/check.sh         # build + tests + lint + cargo test
 - `haldx-console` — headless host that loads a cartridge and runs N frames.
 - `demo_cartridge` — C++ cartridge that calls a plain C "guest" function,
   proving the C/C++ boundary and the cartridge contract.
+- `haldx::port` — reusable config loader, SDL3 key/pad remap parser,
+  AntiMicroX `.amgp` reader and header-only PCM mixer; `haldx::port_sdl`
+  provides the optional SDL3 audio output.
 - `haldx-tools` — Rust CLI that inspects a cartridge binary (ELF/PE/Mach-O/
   WASM, size, FNV-1a fingerprint).
 - Tests + CI for Linux and Windows x86.
@@ -64,8 +67,10 @@ scripts/check.sh         # build + tests + lint + cargo test
 
 ```
 include/haldx/     public C headers (the ABI)
+include/haldx/port reusable config, input remap, .amgp and PCM/audio headers
 src/core/          console implementation (C++)
 src/gfx/           renderer seam (null backend in v0.1)
+src/port/          port kit implementation + optional SDL3 audio
 apps/console/      headless console executable
 games/demo/        demo cartridge (C++ + C guest stub)
 games/nfsu2/       marker pointing to the external nfsu2-haldx cartridge

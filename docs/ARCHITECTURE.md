@@ -53,11 +53,13 @@ Reusable pieces that a cartridge would otherwise copy:
 
 | Target | Contents |
 |---|---|
-| `haldx::haldx_port` | `applyConfig()` key=value loader (search order + env precedence). |
-| `haldx::haldx_port_sdl` | `startSdlAudio()` / `stopSdlAudio()` feeding a `PcmMixer` from SDL3. |
+| `haldx::haldx_port` | `applyConfig()` key=value loader, SDL3 key/pad remap parser, AntiMicroX `.amgp` reader, header-only `PcmMixer`/resampler. |
+| `haldx::haldx_port_sdl` | `startSdlAudio()` / `stopSdlAudio()` feeding a `PcmMixer` from SDL3 (optional; pkg-config or `SDL3 CONFIG`). |
 
-The PCM mixer (`haldx::port::PcmMixer`) is header-only and also lives here.
-Game-specific keys, voice setup, HLE and hooks stay in the cartridge.
+Game-specific keys, voice setup, HLE and hooks stay in the cartridge. The
+guest-runtime headers under `include/haldx/runtime/` are transitional and not
+part of the portable port-kit contract yet; `guest_memory.h`/`guest_heap.h`
+remain POSIX-only until the v0.4 guest runtime settles their ownership.
 
 ## Graphics
 
