@@ -243,6 +243,13 @@ public:
                     }
                     output[static_cast<size_t>(frame) * 2] += left * v_left;
                     output[static_cast<size_t>(frame) * 2 + 1] += right * v_right;
+                    // Advance the cursor like the step>=1 branch below: without
+                    // this, an upscaled voice (step<1, e.g. 22050 Hz movies)
+                    // renders but its DirectSound play cursor never moves, and
+                    // any guest thread waiting on GetCurrentPosition spins
+                    // forever holding the movie mutex (the 2026-12-06 intro
+                    // wedge when libgraphics_cache.so was unavailable).
+                    voice->position.store(cur_pos + step, std::memory_order_relaxed);
                 } else {
                     static auto s_render_linear = reinterpret_cast<int (*)(
                         float*, uint32_t, const uint8_t*, uint32_t, uint32_t, size_t, double,
