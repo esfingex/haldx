@@ -146,10 +146,18 @@ fn extract_addresses(code: &str) -> Vec<u32> {
                 end += 1;
             }
             if end > start {
-                let text = &code[start..end];
-                if let Ok(value) = u32::from_str_radix(text, 16) {
-                    if value >= 0x0001_0000 {
-                        out.push(value);
+                let mut before = index;
+                while before > 0 && bytes[before - 1].is_ascii_whitespace() {
+                    before -= 1;
+                }
+                let is_offset =
+                    before > 0 && (bytes[before - 1] == b'+' || bytes[before - 1] == b'-');
+                if !is_offset {
+                    let text = &code[start..end];
+                    if let Ok(value) = u32::from_str_radix(text, 16) {
+                        if value >= 0x0001_0000 {
+                            out.push(value);
+                        }
                     }
                 }
                 index = end;
@@ -729,5 +737,6 @@ void sub_00402000(void) { RECOMP_UNIMPL(0x00402005u, "3dnow pfadd mm0, mm1"); }
         );
         let addresses = extract_addresses(&code);
         assert_eq!(addresses, vec![0x1234_5678]);
+        assert!(extract_addresses("MEM32(edi + 0x0085AD40)").is_empty());
     }
 }

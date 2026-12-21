@@ -45,20 +45,35 @@ struct UnimplementedSite {
     line: u64,
 }
 
-type ReasonGroup = (String, usize, usize, Vec<(u32, usize)>);
 type SuspiciousBoundary = (u32, String, u64, u64);
 type HotCall = (u32, u64, Option<Symbol>);
 type DllCount = (String, usize);
 
+#[derive(Debug, Clone)]
+struct UnsupportedFunction {
+    address: u32,
+    sites: usize,
+    direct_calls: u64,
+    data_refs: u64,
+}
+
+#[derive(Debug, Clone)]
+struct UnsupportedGroup {
+    reason: String,
+    sites: usize,
+    functions: usize,
+    top: Vec<UnsupportedFunction>,
+}
+
 #[derive(Debug, Clone, Default)]
 struct Findings {
-    unsupported_by_reason: Vec<ReasonGroup>,
+    unsupported_by_reason: Vec<UnsupportedGroup>,
     expected_override_stubs: Vec<UnimplementedSite>,
     missing_overrides: Vec<UnimplementedSite>,
     traps: Vec<UnimplementedSite>,
     excluded: Vec<UnimplementedSite>,
     suspicious_boundaries: Vec<SuspiciousBoundary>,
-    missing_imports: Vec<(u32, String)>,
+    missing_imports: Vec<(u32, String, u64)>,
     hot_called: Vec<HotCall>,
 }
 
@@ -245,6 +260,22 @@ fn collect_findings(
         .map(|symbol| (symbol.address, symbol))
         .collect();
 
+    let mut call_counts: HashMap<u32, u64> = HashMap::new();
+    let mut addr_counts: HashMap<u32, u64> = HashMap::new();
+    let reader = BufReader::new(File::open(index_dir.join("xrefs.tsv"))?);
+    for line in reader.lines() {
+        let line = line?;
+        let mut fields = line.split('\t');
+        let Some(target) = fields.next().and_then(parse_hex_u32) else {
+            continue;
+        };
+        match fields.next() {
+            Some("call") => *call_counts.entry(target).or_insert(0) += 1,
+            Some("addr") => *addr_counts.entry(target).or_insert(0) += 1,
+            _ => {}
+        }
+    }
+
     let mut findings = Findings::default();
     let mut unsupported_groups: BTreeMap<String, Vec<UnimplementedSite>> = BTreeMap::new();
     for site in &unimplemented {
@@ -271,12 +302,28 @@ fn collect_findings(
         for site in &sites {
             *counts.entry(site.function).or_insert(0) += 1;
         }
-        let mut top: Vec<(u32, usize)> = counts.iter().map(|(k, v)| (*k, *v)).collect();
-        top.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        let mut top: Vec<UnsupportedFunction> = counts
+            .iter()
+            .map(|(address, sites)| UnsupportedFunction {
+                address: *address,
+                sites: *sites,
+                direct_calls: *call_counts.get(address).unwrap_or(&0),
+                data_refs: *addr_counts.get(address).unwrap_or(&0),
+            })
+            .collect();
+        top.sort_by(|a, b| {
+            b.direct_calls
+                .cmp(&a.direct_calls)
+                .then(b.sites.cmp(&a.sites))
+                .then(a.address.cmp(&b.address))
+        });
         top.truncate(20);
-        findings
-            .unsupported_by_reason
-            .push((reason, sites.len(), counts.len(), top));
+        findings.unsupported_by_reason.push(UnsupportedGroup {
+            reason,
+            sites: sites.len(),
+            functions: counts.len(),
+            top,
+        });
     }
 
     findings.suspicious_boundaries = find_suspicious_boundaries(&symbols);
@@ -284,23 +331,17 @@ fn collect_findings(
     for (slot, name) in &imports {
         let function = name.split('!').nth(1).unwrap_or(name);
         if !function.starts_with("ordinal_") && !identifiers.contains(function) {
-            findings.missing_imports.push((*slot, name.clone()));
+            findings.missing_imports.push((
+                *slot,
+                name.clone(),
+                *addr_counts.get(slot).unwrap_or(&0),
+            ));
         }
     }
-    findings.missing_imports.sort_by(|a, b| a.1.cmp(&b.1));
+    findings
+        .missing_imports
+        .sort_by(|a, b| b.2.cmp(&a.2).then(a.1.cmp(&b.1)));
 
-    let mut call_counts: HashMap<u32, u64> = HashMap::new();
-    let reader = BufReader::new(File::open(index_dir.join("xrefs.tsv"))?);
-    for line in reader.lines() {
-        let line = line?;
-        let mut fields = line.split('\t');
-        let Some(target) = fields.next().and_then(parse_hex_u32) else {
-            continue;
-        };
-        if fields.next() == Some("call") {
-            *call_counts.entry(target).or_insert(0) += 1;
-        }
-    }
     let mut hot: Vec<(u32, u64)> = call_counts.into_iter().collect();
     hot.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     hot.truncate(20);
@@ -328,9 +369,7 @@ fn write_findings_json(path: &Path, findings: &Findings) -> io::Result<()> {
     let mut out = BufWriter::new(File::create(path)?);
     writeln!(out, "{{")?;
     writeln!(out, "  \"unsupported\": [")?;
-    for (index, (reason, sites, functions, top)) in
-        findings.unsupported_by_reason.iter().enumerate()
-    {
+    for (index, group) in findings.unsupported_by_reason.iter().enumerate() {
         let comma = if index + 1 == findings.unsupported_by_reason.len() {
             ""
         } else {
@@ -339,19 +378,21 @@ fn write_findings_json(path: &Path, findings: &Findings) -> io::Result<()> {
         write!(
             out,
             "    {{\"reason\": \"{}\", \"sites\": {}, \"functions\": {}, \"top_functions\": [",
-            escape_json(reason),
-            sites,
-            functions
+            escape_json(&group.reason),
+            group.sites,
+            group.functions
         )?;
-        for (i, (address, count)) in top.iter().enumerate() {
+        for (i, function) in group.top.iter().enumerate() {
             if i > 0 {
                 write!(out, ", ")?;
             }
             write!(
                 out,
-                "{{\"address\": \"0x{}\", \"sites\": {}}}",
-                hex8(*address),
-                count
+                "{{\"address\": \"0x{}\", \"sites\": {}, \"direct_calls\": {}, \"data_refs\": {}}}",
+                hex8(function.address),
+                function.sites,
+                function.direct_calls,
+                function.data_refs
             )?;
         }
         writeln!(out, "]}}{comma}")?;
@@ -429,7 +470,7 @@ fn write_findings_json(path: &Path, findings: &Findings) -> io::Result<()> {
     }
     writeln!(out, "  ],")?;
     writeln!(out, "  \"missing_imports\": [")?;
-    for (i, (slot, name)) in findings.missing_imports.iter().enumerate() {
+    for (i, (slot, name, refs)) in findings.missing_imports.iter().enumerate() {
         let comma = if i + 1 == findings.missing_imports.len() {
             ""
         } else {
@@ -437,9 +478,10 @@ fn write_findings_json(path: &Path, findings: &Findings) -> io::Result<()> {
         };
         writeln!(
             out,
-            "    {{\"slot\": \"0x{}\", \"name\": \"{}\"}}{}",
+            "    {{\"slot\": \"0x{}\", \"name\": \"{}\", \"refs\": {}}}{}",
             hex8(*slot),
             escape_json(name),
+            refs,
             comma
         )?;
     }
@@ -490,7 +532,7 @@ fn write_map_md(
             + findings
                 .unsupported_by_reason
                 .iter()
-                .map(|(_, sites, _, _)| sites)
+                .map(|group| group.sites)
                 .sum::<usize>()
     ));
     out.push_str(&format!("- Imports: {imports_total}\n\n"));
@@ -500,14 +542,24 @@ fn write_map_md(
         out.push_str(&format!("- `{dll}`: {count}\n"));
     }
     out.push_str("\n## Unsupported instruction families\n\n");
-    for (reason, sites, functions, top) in &findings.unsupported_by_reason {
+    for group in &findings.unsupported_by_reason {
         out.push_str(&format!(
-            "- `{reason}`: {sites} sites in {functions} functions; top: "
+            "- `{}`: {} sites in {} functions; top: ",
+            group.reason, group.sites, group.functions
         ));
-        let listed: Vec<String> = top
+        let listed: Vec<String> = group
+            .top
             .iter()
             .take(8)
-            .map(|(address, count)| format!("0x{} ({count})", hex8(*address)))
+            .map(|function| {
+                format!(
+                    "0x{} ({} sites, {} direct calls, {} data refs)",
+                    hex8(function.address),
+                    function.sites,
+                    function.direct_calls,
+                    function.data_refs
+                )
+            })
             .collect();
         out.push_str(&listed.join(", "));
         out.push('\n');
@@ -565,8 +617,8 @@ fn write_map_md(
     if findings.missing_imports.is_empty() {
         out.push_str("- none\n");
     } else {
-        for (slot, name) in findings.missing_imports.iter().take(30) {
-            out.push_str(&format!("- `0x{}` `{name}`\n", hex8(*slot)));
+        for (slot, name, refs) in findings.missing_imports.iter().take(30) {
+            out.push_str(&format!("- `0x{}` `{name}` refs={refs}\n", hex8(*slot)));
         }
     }
     fs::write(path, out)
@@ -590,12 +642,21 @@ fn write_tasks_md(path: &Path, findings: &Findings) -> io::Result<()> {
         }
     }
     out.push_str("2. **Verify unsupported instruction paths**\n");
-    for (reason, sites, functions, top) in &findings.unsupported_by_reason {
+    for group in &findings.unsupported_by_reason {
+        let start = group
+            .top
+            .first()
+            .map(|function| {
+                format!(
+                    "0x{} ({} direct calls)",
+                    hex8(function.address),
+                    function.direct_calls
+                )
+            })
+            .unwrap_or_else(|| "unknown".into());
         out.push_str(&format!(
-            "   - [ ] `{reason}`: {sites} sites / {functions} funcs; start with `0x{}`.\n",
-            top.first()
-                .map(|(a, _)| hex8(*a))
-                .unwrap_or_else(|| "00000000".into())
+            "   - [ ] `{}`: {} sites / {} funcs; start with {start}.\n",
+            group.reason, group.sites, group.functions
         ));
     }
     out.push_str("3. **Review suspicious lifted function boundaries**\n");
@@ -610,9 +671,9 @@ fn write_tasks_md(path: &Path, findings: &Findings) -> io::Result<()> {
     if findings.missing_imports.is_empty() {
         out.push_str("   - none\n");
     } else {
-        for (_, name) in findings.missing_imports.iter().take(20) {
+        for (_, name, refs) in findings.missing_imports.iter().take(20) {
             out.push_str(&format!(
-                "   - [ ] `{name}`: confirm HLE handling or add stub.\n"
+                "   - [ ] `{name}` (refs={refs}): confirm HLE handling or add stub.\n"
             ));
         }
     }
@@ -645,8 +706,12 @@ pub fn audit_project(project: &Path, index_dir: &Path) -> io::Result<AuditSummar
         imports.len(),
     )?;
     write_tasks_md(&index_dir.join("tasks.md"), &findings)?;
-    let unsupported_sites: usize = findings.unsupported_by_reason.iter().map(|x| x.1).sum();
-    let unsupported_functions = findings.unsupported_by_reason.iter().map(|x| x.2).sum();
+    let unsupported_sites: usize = findings.unsupported_by_reason.iter().map(|g| g.sites).sum();
+    let unsupported_functions = findings
+        .unsupported_by_reason
+        .iter()
+        .map(|g| g.functions)
+        .sum();
     Ok(AuditSummary {
         unsupported_sites,
         unsupported_functions,
@@ -701,7 +766,7 @@ mod tests {
         .expect("unimplemented");
         fs::write(
             index.join("xrefs.tsv"),
-            "0068e67c\tcall\t006713a1\trecomp_0040.c\t5\n0075cfd0\tcall\t006713a1\trecomp_0040.c\t6\n",
+            "0068e67c\tcall\t006713a1\trecomp_0040.c\t5\n0075cfd0\tcall\t006713a1\trecomp_0040.c\t6\n00783004\taddr\t00401000\trecomp_0000.c\t7\n",
         )
         .expect("xrefs");
         fs::write(
@@ -727,6 +792,7 @@ mod tests {
         assert!(index.join("findings.json").exists());
         let map = fs::read_to_string(index.join("map.md")).expect("map");
         assert!(map.contains("3dnow"));
+        assert!(map.contains("UnknownApi` refs=1"));
         let tasks = fs::read_to_string(index.join("tasks.md")).expect("tasks");
         assert!(tasks.contains("0x0075cfd0"));
         fs::remove_dir_all(project).expect("cleanup");
