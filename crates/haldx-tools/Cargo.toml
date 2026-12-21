@@ -13,3 +13,7 @@ path = "src/lib.rs"
 [[bin]]
 name = "haldx-cartridge-check"
 path = "src/main.rs"
+
+[[bin]]
+name = "haldx-forge"
+path = "src/bin/haldx-forge.rs"

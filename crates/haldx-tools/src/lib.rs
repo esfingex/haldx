@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: MIT
 //! Small, dependency-free helpers shared by the haldx host tools.
 //!
-//! The v0.1 tooling only needs to inspect cartridge binaries: identify the
-//! container format, report the size and compute a stable fingerprint. The
-//! real console and HAL are C++ for now; future Rust modules will attach
-//! through the same C ABI described in `docs/ABI.md`.
+//! `main.rs`/`haldx-cartridge-check` inspects cartridge binaries (container
+//! format, size and FNV-1a fingerprint). `forge`/`haldx-forge` builds a local
+//! static index over a project's lifted C so developers can query
+//! functions, xrefs, imports and unimplemented sites without loading millions
+//! of generated lines into context. The real console and HAL are C++ for now;
+//! future Rust modules will attach through the same C ABI described in
+//! `docs/ABI.md`.
+
+pub mod forge;
 
 use std::fs::File;
 use std::io::{self, Read};

@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: MIT
+use std::fs;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use haldx_tools::forge::{
+    build_index, query_function, query_unimplemented, query_xrefs, IndexOptions,
+};
+
+fn usage(program: &str) {
+    eprintln!("usage: {program} <command> [options]");
+    eprintln!();
+    eprintln!("Commands:");
+    eprintln!("  index [--project DIR] [--lift DIR] [--out DIR]");
+    eprintln!("  report [--index DIR]");
+    eprintln!("  xrefs <address> [--index DIR] [--limit N]");
+    eprintln!("  func <address> [--index DIR]");
+    eprintln!("  unimplemented [--index DIR] [--limit N]");
+}
+
+fn parse_address(text: &str) -> Option<u32> {
+    u32::from_str_radix(
+        text.trim()
+            .trim_start_matches("0x")
+            .trim_start_matches("0X"),
+        16,
+    )
+    .ok()
+}
+
+fn take_option(args: &[String], index: &mut usize, name: &str) -> Option<String> {
+    if args.get(*index).map(String::as_str) != Some(name) {
+        return None;
+    }
+    let value = args.get(*index + 1)?.clone();
+    *index += 2;
+    Some(value)
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().collect();
+    let program = args
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "haldx-forge".into());
+    let Some(command) = args.get(1).map(String::as_str) else {
+        usage(&program);
+        return ExitCode::from(2);
+    };
+    if matches!(command, "--help" | "-h" | "help") {
+        usage(&program);
+        return ExitCode::SUCCESS;
+    }
+
+    let mut project: Option<PathBuf> = None;
+    let mut lift: Option<PathBuf> = None;
+    let mut out: Option<PathBuf> = None;
+    let mut index_dir: Option<PathBuf> = None;
+    let mut limit: Option<usize> = None;
+    let mut positional: Option<String> = None;
+
+    let mut arg_index = 2;
+    while arg_index < args.len() {
+        if let Some(value) = take_option(&args, &mut arg_index, "--project") {
+            project = Some(PathBuf::from(value));
+        } else if let Some(value) = take_option(&args, &mut arg_index, "--lift") {
+            lift = Some(PathBuf::from(value));
+        } else if let Some(value) = take_option(&args, &mut arg_index, "--out") {
+            out = Some(PathBuf::from(value));
+        } else if let Some(value) = take_option(&args, &mut arg_index, "--index") {
+            index_dir = Some(PathBuf::from(value));
+        } else if let Some(value) = take_option(&args, &mut arg_index, "--limit") {
+            match value.parse::<usize>() {
+                Ok(parsed) => limit = Some(parsed),
+                Err(_) => {
+                    eprintln!("{program}: invalid --limit '{value}'");
+                    return ExitCode::from(2);
+                }
+            }
+        } else if args[arg_index].starts_with('-') {
+            eprintln!("{program}: unknown option '{}'", args[arg_index]);
+            usage(&program);
+            return ExitCode::from(2);
+        } else if positional.is_none() {
+            positional = Some(args[arg_index].clone());
+            arg_index += 1;
+        } else {
+            eprintln!("{program}: unexpected argument '{}'", args[arg_index]);
+            usage(&program);
+            return ExitCode::from(2);
+        }
+    }
+
+    let index_dir = index_dir.unwrap_or_else(|| PathBuf::from("work/forge"));
+
+    let result = match command {
+        "index" => {
+            let mut options =
+                IndexOptions::for_project(project.unwrap_or_else(|| PathBuf::from(".")));
+            if let Some(lift) = lift {
+                options.lift_dir = lift;
+            }
+            if let Some(out) = out {
+                options.out_dir = out;
+            }
+            match build_index(&options) {
+                Ok(summary) => {
+                    println!(
+                        "indexed {} files, {} functions, {} lines, {} xrefs, {} calls, {} imports, {} unimplemented -> {}",
+                        summary.files,
+                        summary.functions,
+                        summary.lines,
+                        summary.xrefs,
+                        summary.calls,
+                        summary.imports,
+                        summary.unimplemented,
+                        options.out_dir.display()
+                    );
+                    Ok(())
+                }
+                Err(error) => Err(error),
+            }
+        }
+        "report" => {
+            let path = index_dir.join("report.txt");
+            fs::read_to_string(&path)
+                .map(|text| print!("{text}"))
+                .map_err(|error| {
+                    std::io::Error::new(
+                        error.kind(),
+                        format!("cannot read {}: {error}", path.display()),
+                    )
+                })
+        }
+        "xrefs" => {
+            let Some(address) = positional.as_deref().and_then(parse_address) else {
+                eprintln!("{program}: xrefs requires a hex address");
+                return ExitCode::from(2);
+            };
+            query_xrefs(&index_dir, address, limit.unwrap_or(200))
+        }
+        "func" => {
+            let Some(address) = positional.as_deref().and_then(parse_address) else {
+                eprintln!("{program}: func requires a hex address");
+                return ExitCode::from(2);
+            };
+            query_function(&index_dir, address)
+        }
+        "unimplemented" => query_unimplemented(&index_dir, limit.unwrap_or(100)),
+        _ => {
+            eprintln!("{program}: unknown command '{command}'");
+            usage(&program);
+            return ExitCode::from(2);
+        }
+    };
+
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{program}: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}

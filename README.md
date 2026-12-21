@@ -59,8 +59,12 @@ scripts/check.sh         # build + tests + lint + cargo test
 - `haldx::port` — reusable config loader, SDL3 key/pad remap parser,
   AntiMicroX `.amgp` reader and header-only PCM mixer; `haldx::port_sdl`
   provides the optional SDL3 audio output.
-- `haldx-tools` — Rust CLI that inspects a cartridge binary (ELF/PE/Mach-O/
-  WASM, size, FNV-1a fingerprint).
+- `haldx-tools` — Rust CLIs:
+  - `haldx-cartridge-check` inspects a cartridge binary (ELF/PE/Mach-O/WASM,
+    size, FNV-1a fingerprint).
+  - `haldx-forge` builds a local static index over a project's lifted C
+    (`gen/`): symbols, xrefs, imports and unimplemented sites, plus queryable
+    TSV/JSON tables for low-token investigation.
 - Tests + CI for Linux and Windows x86.
 
 ## Repository layout
