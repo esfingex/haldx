@@ -6,12 +6,14 @@ use std::process::ExitCode;
 use haldx_tools::forge::{
     build_index, query_function, query_unimplemented, query_xrefs, IndexOptions,
 };
+use haldx_tools::forge_audit::audit_project;
 
 fn usage(program: &str) {
     eprintln!("usage: {program} <command> [options]");
     eprintln!();
     eprintln!("Commands:");
     eprintln!("  index [--project DIR] [--lift DIR] [--out DIR]");
+    eprintln!("  audit [--project DIR] [--index DIR]");
     eprintln!("  report [--index DIR]");
     eprintln!("  xrefs <address> [--index DIR] [--limit N]");
     eprintln!("  func <address> [--index DIR]");
@@ -91,8 +93,6 @@ fn main() -> ExitCode {
         }
     }
 
-    let index_dir = index_dir.unwrap_or_else(|| PathBuf::from("work/forge"));
-
     let result = match command {
         "index" => {
             let mut options =
@@ -116,12 +116,44 @@ fn main() -> ExitCode {
                         summary.unimplemented,
                         options.out_dir.display()
                     );
-                    Ok(())
+                    audit_project(&options.project, &options.out_dir).map(|audit| {
+                        println!(
+                            "audit: unsupported={} sites/{} funcs, overrides={} expected/{} missing, traps={}, excluded={}, suspicious_boundaries={}, missing_imports={} -> {}/{{map.md,tasks.md,findings.json}}",
+                            audit.unsupported_sites,
+                            audit.unsupported_functions,
+                            audit.expected_override_stubs,
+                            audit.missing_overrides,
+                            audit.trap_sites,
+                            audit.excluded_sites,
+                            audit.suspicious_boundaries,
+                            audit.missing_imports,
+                            options.out_dir.display()
+                        );
+                    })
                 }
                 Err(error) => Err(error),
             }
         }
+        "audit" => {
+            let project = project.unwrap_or_else(|| PathBuf::from("."));
+            let index = index_dir.unwrap_or_else(|| project.join("work").join("forge"));
+            audit_project(&project, &index).map(|audit| {
+                println!(
+                    "audit: unsupported={} sites/{} funcs, overrides={} expected/{} missing, traps={}, excluded={}, suspicious_boundaries={}, missing_imports={} -> {}",
+                    audit.unsupported_sites,
+                    audit.unsupported_functions,
+                    audit.expected_override_stubs,
+                    audit.missing_overrides,
+                    audit.trap_sites,
+                    audit.excluded_sites,
+                    audit.suspicious_boundaries,
+                    audit.missing_imports,
+                    index.display()
+                );
+            })
+        }
         "report" => {
+            let index_dir = index_dir.unwrap_or_else(|| PathBuf::from("work/forge"));
             let path = index_dir.join("report.txt");
             fs::read_to_string(&path)
                 .map(|text| print!("{text}"))
@@ -137,6 +169,7 @@ fn main() -> ExitCode {
                 eprintln!("{program}: xrefs requires a hex address");
                 return ExitCode::from(2);
             };
+            let index_dir = index_dir.unwrap_or_else(|| PathBuf::from("work/forge"));
             query_xrefs(&index_dir, address, limit.unwrap_or(200))
         }
         "func" => {
@@ -144,9 +177,13 @@ fn main() -> ExitCode {
                 eprintln!("{program}: func requires a hex address");
                 return ExitCode::from(2);
             };
+            let index_dir = index_dir.unwrap_or_else(|| PathBuf::from("work/forge"));
             query_function(&index_dir, address)
         }
-        "unimplemented" => query_unimplemented(&index_dir, limit.unwrap_or(100)),
+        "unimplemented" => {
+            let index_dir = index_dir.unwrap_or_else(|| PathBuf::from("work/forge"));
+            query_unimplemented(&index_dir, limit.unwrap_or(100))
+        }
         _ => {
             eprintln!("{program}: unknown command '{command}'");
             usage(&program);

@@ -64,7 +64,8 @@ scripts/check.sh         # build + tests + lint + cargo test
     size, FNV-1a fingerprint).
   - `haldx-forge` builds a local static index over a project's lifted C
     (`gen/`): symbols, xrefs, imports and unimplemented sites, plus queryable
-    TSV/JSON tables for low-token investigation.
+    TSV/JSON tables for low-token investigation. `index` also runs a
+    rule-based audit that writes `findings.json`, `map.md` and `tasks.md`.
 - Tests + CI for Linux and Windows x86.
 
 ## Repository layout

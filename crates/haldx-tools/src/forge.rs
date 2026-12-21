@@ -60,7 +60,7 @@ struct FunctionState {
     unimpl: u64,
 }
 
-fn parse_hex_u32(text: &str) -> Option<u32> {
+pub(crate) fn parse_hex_u32(text: &str) -> Option<u32> {
     let trimmed = text
         .trim()
         .trim_start_matches("0x")
@@ -69,7 +69,7 @@ fn parse_hex_u32(text: &str) -> Option<u32> {
     u32::from_str_radix(trimmed, 16).ok()
 }
 
-fn hex8(value: u32) -> String {
+pub(crate) fn hex8(value: u32) -> String {
     format!("{value:08x}")
 }
 
@@ -541,7 +541,7 @@ fn write_manifest(path: &Path, options: &IndexOptions, summary: &IndexSummary) -
     out.flush()
 }
 
-fn escape_json(text: &str) -> String {
+pub(crate) fn escape_json(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
         match ch {

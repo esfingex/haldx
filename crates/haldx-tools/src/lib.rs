@@ -10,6 +10,7 @@
 //! `docs/ABI.md`.
 
 pub mod forge;
+pub mod forge_audit;
 
 use std::fs::File;
 use std::io::{self, Read};
