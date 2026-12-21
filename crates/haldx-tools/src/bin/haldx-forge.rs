@@ -7,6 +7,7 @@ use haldx_tools::forge::{
     build_index, query_function, query_unimplemented, query_xrefs, IndexOptions,
 };
 use haldx_tools::forge_audit::audit_project;
+use haldx_tools::forge_fix::fix_project;
 
 fn usage(program: &str) {
     eprintln!("usage: {program} <command> [options]");
@@ -18,6 +19,7 @@ fn usage(program: &str) {
     eprintln!("  xrefs <address> [--index DIR] [--limit N]");
     eprintln!("  func <address> [--index DIR]");
     eprintln!("  unimplemented [--index DIR] [--limit N]");
+    eprintln!("  fix [--project DIR] [--index DIR] [--apply]");
 }
 
 fn parse_address(text: &str) -> Option<u32> {
@@ -59,6 +61,7 @@ fn main() -> ExitCode {
     let mut out: Option<PathBuf> = None;
     let mut index_dir: Option<PathBuf> = None;
     let mut limit: Option<usize> = None;
+    let mut apply = false;
     let mut positional: Option<String> = None;
 
     let mut arg_index = 2;
@@ -79,6 +82,9 @@ fn main() -> ExitCode {
                     return ExitCode::from(2);
                 }
             }
+        } else if args[arg_index] == "--apply" {
+            apply = true;
+            arg_index += 1;
         } else if args[arg_index].starts_with('-') {
             eprintln!("{program}: unknown option '{}'", args[arg_index]);
             usage(&program);
@@ -183,6 +189,23 @@ fn main() -> ExitCode {
         "unimplemented" => {
             let index_dir = index_dir.unwrap_or_else(|| PathBuf::from("work/forge"));
             query_unimplemented(&index_dir, limit.unwrap_or(100))
+        }
+        "fix" => {
+            let project = project.unwrap_or_else(|| PathBuf::from("."));
+            let index = index_dir.unwrap_or_else(|| project.join("work").join("forge"));
+            fix_project(&project, &index, apply).map(|summary| {
+                println!(
+                    "fix: generated={} rules ({}), missing_imports {} -> {}, missing_overrides={}, unsupported_families={}, boundaries={} -> {}",
+                    summary.generated_rules,
+                    if summary.applied { "applied" } else { "dry-run" },
+                    summary.missing_imports_before,
+                    summary.missing_imports_after,
+                    summary.missing_overrides,
+                    summary.unsupported_families,
+                    summary.suspicious_boundaries,
+                    summary.output.display()
+                );
+            })
         }
         _ => {
             eprintln!("{program}: unknown command '{command}'");

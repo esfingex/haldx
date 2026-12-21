@@ -66,6 +66,9 @@ scripts/check.sh         # build + tests + lint + cargo test
     (`gen/`): symbols, xrefs, imports and unimplemented sites, plus queryable
     TSV/JSON tables for low-token investigation. `index` also runs a
     rule-based audit that writes `findings.json`, `map.md` and `tasks.md`.
+    `fix` applies conservative, self-tested generated HLE rules for safe
+    missing imports and writes `fix_plan.{md,json}` with remaining review
+    items and verification gates.
 - Tests + CI for Linux and Windows x86.
 
 ## Repository layout

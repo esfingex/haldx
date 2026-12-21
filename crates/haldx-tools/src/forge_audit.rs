@@ -28,7 +28,7 @@ pub struct AuditSummary {
 }
 
 #[derive(Debug, Clone)]
-struct Symbol {
+pub(crate) struct Symbol {
     address: u32,
     file: String,
     start_line: u64,
@@ -37,12 +37,12 @@ struct Symbol {
 }
 
 #[derive(Debug, Clone)]
-struct UnimplementedSite {
-    site: u32,
-    reason: String,
-    function: u32,
-    file: String,
-    line: u64,
+pub(crate) struct UnimplementedSite {
+    pub(crate) site: u32,
+    pub(crate) reason: String,
+    pub(crate) function: u32,
+    pub(crate) file: String,
+    pub(crate) line: u64,
 }
 
 type SuspiciousBoundary = (u32, String, u64, u64);
@@ -50,7 +50,7 @@ type HotCall = (u32, u64, Option<Symbol>);
 type DllCount = (String, usize);
 
 #[derive(Debug, Clone)]
-struct UnsupportedFunction {
+pub(crate) struct UnsupportedFunction {
     address: u32,
     sites: usize,
     direct_calls: u64,
@@ -58,23 +58,23 @@ struct UnsupportedFunction {
 }
 
 #[derive(Debug, Clone)]
-struct UnsupportedGroup {
-    reason: String,
-    sites: usize,
-    functions: usize,
-    top: Vec<UnsupportedFunction>,
+pub(crate) struct UnsupportedGroup {
+    pub(crate) reason: String,
+    pub(crate) sites: usize,
+    pub(crate) functions: usize,
+    pub(crate) top: Vec<UnsupportedFunction>,
 }
 
 #[derive(Debug, Clone, Default)]
-struct Findings {
-    unsupported_by_reason: Vec<UnsupportedGroup>,
-    expected_override_stubs: Vec<UnimplementedSite>,
-    missing_overrides: Vec<UnimplementedSite>,
-    traps: Vec<UnimplementedSite>,
-    excluded: Vec<UnimplementedSite>,
-    suspicious_boundaries: Vec<SuspiciousBoundary>,
-    missing_imports: Vec<(u32, String, u64)>,
-    hot_called: Vec<HotCall>,
+pub(crate) struct Findings {
+    pub(crate) unsupported_by_reason: Vec<UnsupportedGroup>,
+    pub(crate) expected_override_stubs: Vec<UnimplementedSite>,
+    pub(crate) missing_overrides: Vec<UnimplementedSite>,
+    pub(crate) traps: Vec<UnimplementedSite>,
+    pub(crate) excluded: Vec<UnimplementedSite>,
+    pub(crate) suspicious_boundaries: Vec<SuspiciousBoundary>,
+    pub(crate) missing_imports: Vec<(u32, String, u64)>,
+    pub(crate) hot_called: Vec<HotCall>,
 }
 
 fn read_symbols(path: &Path) -> io::Result<Vec<Symbol>> {
@@ -138,7 +138,7 @@ fn read_unimplemented(path: &Path) -> io::Result<Vec<UnimplementedSite>> {
     Ok(out)
 }
 
-fn read_imports(path: &Path) -> io::Result<Vec<(u32, String)>> {
+pub(crate) fn read_imports(path: &Path) -> io::Result<Vec<(u32, String)>> {
     let reader = BufReader::new(File::open(path)?);
     let mut out = Vec::new();
     for line in reader.lines() {
@@ -245,7 +245,7 @@ fn find_suspicious_boundaries(symbols: &[Symbol]) -> Vec<SuspiciousBoundary> {
     suspicious
 }
 
-fn collect_findings(
+pub(crate) fn collect_findings(
     project: &Path,
     index_dir: &Path,
 ) -> io::Result<(Findings, Vec<Symbol>, Vec<DllCount>)> {

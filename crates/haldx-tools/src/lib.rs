@@ -11,6 +11,7 @@
 
 pub mod forge;
 pub mod forge_audit;
+pub mod forge_fix;
 
 use std::fs::File;
 use std::io::{self, Read};
