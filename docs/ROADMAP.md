@@ -17,6 +17,8 @@ Gate: `ctest`, `cargo test`, format check, build on Linux and Windows x86.
 ## v0.2 — Platform services and HLE foundation
 
 - Files, threads, time and logging behind the C ABI.
+- Generic diagnostics: structured event log + crash summary (`haldx/diag.h`;
+  Windows signal capture still pending).
 - Win32 HLE skeleton (kernel32/user32 subset) with a strict “unimplemented”
   path that names the import and guest return address.
 - Android platform backend (dlopen, AAudio, ANativeWindow) — compile-only first.

@@ -8,7 +8,8 @@ haldx is a **console** plus **cartridges**, not a single monolithic port.
 │   Windows console            Android NativeActivity + UI     │
 ├──────────────────────────────────────────────────────────────┤
 │ libhaldx (C ABI)                                              │
-│   context · cartridge loader · tick/present loop · logging    │
+│   context · cartridge loader · tick/present loop · logging ·  │
+│   diagnostics (structured events + crash summary)             │
 ├──────────────────────────────────────────────────────────────┤
 │ console services (C++ first, one owner per module)            │
 │   win32 HLE · gfx seam · audio · input · files · net           │
@@ -55,6 +56,10 @@ Reusable pieces that a cartridge would otherwise copy:
 |---|---|
 | `haldx::haldx_port` | `applyConfig()` key=value loader, SDL3 key/pad remap parser, AntiMicroX `.amgp` reader, header-only `PcmMixer`/resampler. |
 | `haldx::haldx_port_sdl` | `startSdlAudio()` / `stopSdlAudio()` feeding a `PcmMixer` from SDL3 (optional; pkg-config or `SDL3 CONFIG`). |
+
+Diagnostics (`haldx/diag.h`) lives in `libhaldx`: structured event log, bounded
+crash ring, and POSIX fatal-signal summary with guest-address translation. Game
+events/offsets stay in each cartridge; see `docs/DIAGNOSTICS.md`.
 
 Game-specific keys, voice setup, HLE and hooks stay in the cartridge. The
 guest-runtime headers under `include/haldx/runtime/` are transitional and not
