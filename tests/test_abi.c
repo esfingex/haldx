@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#include "haldx/diag.h"
 #include "haldx/hal.h"
 #include "test_util.h"
 
@@ -36,5 +37,9 @@ int main(void) {
     HALDX_CHECK(haldx_load_cartridge(ctx, "") == HALDX_ERR_INVALID_ARGUMENT);
 
     haldx_destroy(ctx);
+
+    HALDX_CHECK(haldx_diag_event_count() == 0);
+    HALDX_CHECK(haldx_diag_snapshot(NULL, 0) == 0);
+    HALDX_CHECK(haldx_diag_set_guest(NULL) == HALDX_ERR_INVALID_ARGUMENT);
     return 0;
 }

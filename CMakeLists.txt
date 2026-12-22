@@ -47,6 +47,7 @@ configure_file(
 add_library(haldx SHARED
     src/core/cartridge.cpp
     src/core/context.cpp
+    src/core/diag.cpp
     src/core/dynamic_library.cpp
     src/core/log.cpp
     src/gfx/null_gfx.cpp

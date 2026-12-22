@@ -22,6 +22,12 @@ target_link_libraries(test_config PRIVATE haldx::port)
 haldx_set_warnings(test_config)
 add_test(NAME haldx.config COMMAND test_config)
 
+add_executable(test_diag test_diag.cpp)
+target_include_directories(test_diag PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(test_diag PRIVATE haldx::haldx)
+haldx_set_warnings(test_diag)
+add_test(NAME haldx.diag COMMAND test_diag)
+
 add_executable(test_headers test_headers.cpp)
 target_include_directories(test_headers PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(test_headers PRIVATE haldx::port ${CMAKE_DL_LIBS})
