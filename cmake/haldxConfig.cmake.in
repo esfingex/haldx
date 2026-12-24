@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: MIT
 @PACKAGE_INIT@
 
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+
 # The SDL3 port target references SDL3::SDL3 when the build used its CMake
 # package. Keep the lookup optional so core consumers do not require SDL3.
 find_package(SDL3 CONFIG QUIET)

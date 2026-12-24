@@ -79,8 +79,10 @@ add_library(haldx::haldx ALIAS haldx)
 # Generic pieces every cartridge would otherwise copy: configuration parsing
 # and the PCM mixer / SDL3 output. Game-specific keys, voices and HLE stay in
 # the cartridge.
+find_package(Threads REQUIRED)
 add_library(haldx_port STATIC
     src/port/config.cpp
+    src/port/audio_watchdog.cpp
 )
 target_include_directories(haldx_port
     PUBLIC
@@ -89,7 +91,7 @@ target_include_directories(haldx_port
     PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
-target_link_libraries(haldx_port PUBLIC haldx::haldx PRIVATE ${CMAKE_DL_LIBS})
+target_link_libraries(haldx_port PUBLIC haldx::haldx PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 haldx_set_warnings(haldx_port)
 add_library(haldx::port ALIAS haldx_port)
 
