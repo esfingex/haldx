@@ -33,16 +33,18 @@ void stderr_logger(void* /*user*/, haldx_log_level level, const char* message) {
 }
 
 void usage(const char* argv0) {
-    std::fprintf(
-        stderr,
-        "usage: %s (--cartridge <path> | --project <dir>) [--game-root <dir>] [--ticks <n>]\n"
-        "\n"
-        "  --cartridge  shared library, cartridge directory with haldx.cartridge,\n"
-        "               or the manifest file itself (entry: %s)\n"
-        "  --project    cartridge project directory containing haldx.cartridge\n"
-        "  --game-root  user-provided game data directory passed to the cartridge\n"
-        "  --ticks      frames to run (default: 3)\n",
-        argv0, HALDX_CARTRIDGE_ENTRY);
+    std::fprintf(stderr,
+                 "usage: %s [<path>] [--cartridge <path> | --project <dir>] [--game-root <dir>] "
+                 "[--ticks <n>]\n"
+                 "\n"
+                 "  <path>       game executable, cartridge project directory, haldx.cartridge,\n"
+                 "               or shared cartridge library\n"
+                 "  --cartridge  shared library, cartridge directory with haldx.cartridge,\n"
+                 "               or the manifest file itself (entry: %s)\n"
+                 "  --project    cartridge project directory containing haldx.cartridge\n"
+                 "  --game-root  user-provided game data directory passed to the cartridge\n"
+                 "  --ticks      frames to run (default: 3)\n",
+                 argv0, HALDX_CARTRIDGE_ENTRY);
 }
 
 bool parse_ticks(const char* text, uint64_t& out) {
@@ -64,6 +66,7 @@ bool parse_ticks(const char* text, uint64_t& out) {
 int main(int argc, char** argv) {
     std::string cartridge_path;
     std::string project_path;
+    std::string positional_path;
     std::string game_root;
     uint64_t ticks = 3;
 
@@ -92,11 +95,25 @@ int main(int argc, char** argv) {
             }
             continue;
         }
+        if (!arg.empty() && arg[0] != '-' && positional_path.empty()) {
+            positional_path = arg;
+            continue;
+        }
         std::fprintf(stderr, "haldx-console: unknown argument '%s'\n", arg.c_str());
         usage(argv[0]);
         return 2;
     }
 
+    if (!positional_path.empty()) {
+        if (!cartridge_path.empty() || !project_path.empty()) {
+            std::fprintf(
+                stderr,
+                "haldx-console: use a positional path or --cartridge/--project, not both\n");
+            usage(argv[0]);
+            return 2;
+        }
+        cartridge_path = positional_path;
+    }
     if (cartridge_path.empty() && project_path.empty()) {
         usage(argv[0]);
         return 2;

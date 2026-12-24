@@ -160,6 +160,16 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/include/haldx/version.h"
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/haldx
 )
 
+install(PROGRAMS
+    tools/lift/haldx_lift.py
+    tools/lift/normalize_exe.py
+    tools/lift/run_lift.py
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/haldx/tools/lift
+)
+install(DIRECTORY patches/pcrecomp
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/haldx/patches
+)
+
 include(CMakePackageConfigHelpers)
 
 configure_package_config_file(

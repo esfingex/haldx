@@ -16,6 +16,7 @@ struct CartridgeManifest {
     std::string version;
     std::string library;
     std::string assets;
+    std::string executable;
 };
 
 /* Resolves a cartridge specification to a shared-library path.
@@ -30,6 +31,15 @@ struct CartridgeManifest {
  * `id` is returned for post-load descriptor validation. */
 haldx_status resolve_cartridge(std::string_view input, std::string& library_path,
                                CartridgeManifest& manifest, std::string& error);
+
+/* Finds a cartridge project for a game executable using HALDX_CARTRIDGE_PATH
+ * (platform-separated directories) and HALDX_CARTRIDGE (one project path).
+ * A project matches when its manifest `executable` matches the executable
+ * filename. Sets cartridge_input to the project directory and game_root to
+ * the executable's parent directory. */
+haldx_status find_cartridge_for_executable(std::string_view executable_path,
+                                           std::string& cartridge_input, std::string& game_root,
+                                           std::string& error);
 
 } // namespace haldx
 
