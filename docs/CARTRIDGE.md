@@ -76,6 +76,9 @@ haldx_unload_cartridge(ctx)
 - game-specific hooks, patches and the game runtime;
 - optional use of `haldx::sdl3_host` / `haldx::d3d9` for the generic
   window, input and D3D9 → DXVK services;
+- a `GameProfile` setup (`haldx/runtime/game_profile.h`) declaring paths,
+  executable facts, lifted modules and game policy hooks; see
+  `docs/GAMEPROFILE.md`;
 - config: offsets, widescreen, input mappings, file redirections;
 - a `haldx.cartridge` manifest with metadata and asset root.
 

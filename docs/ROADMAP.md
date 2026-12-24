@@ -31,6 +31,9 @@ Gate: `ctest`, `cargo test`, format check, build on Linux and Windows x86.
 - Generic SDL3 host kit (`haldx::sdl3_host`) with window/event loop, D3D9
   host-window binding, remap, AntiMicroX profiles, screenshots and scripted
   keys .
+- Standard `GameProfile` seam (`haldx/runtime/game_profile.h`) and generic HLE
+  modules for Win32 core/GDI/TAPI/comm/compat/window/threads/audio/files
+  ; cartridge supplies game facts and policy hooks.
 
 Gate: a guest entry point reaches a deterministic stub on both targets.
 

@@ -74,7 +74,9 @@ void exitThread(){
 void* guestThreadEntry(void* context){
     insideGuestThread=true;
     auto& thread=*static_cast<GuestThread*>(context);
-    guestTuneWorkerThread(thread.timer);
+    if (auto tune = haldx::runtime::gameProfile().tune_worker_thread) {
+        tune(haldx::runtime::gameProfile().user, thread.timer);
+    }
     std::unique_lock<MachineMutex> lease(machine);machineLease=&lease;guestThreadId=thread.id;
     State fresh;fresh.esp=thread.stack+(4u<<20)-64;fresh.fs=thread.tib;fresh.load();
     try {

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT
-#include <haldx/port/audio_mixer.h>
-#include <haldx/port/audio_watchdog.h>
 constexpr uint32_t soundMethodBase=0x7c000000;
 constexpr uint32_t soundBadFormat=0x88780064;
 PcmMixer soundMixer;

@@ -230,7 +230,7 @@ void shellFolderPathRust() {
             hwnd, folder, token, flags, localBuffer, sizeof(localBuffer), hostGameRoot.c_str()
         );
     } else {
-        std::strncpy(localBuffer, guestWorkingDirectory.c_str(), sizeof(localBuffer) - 1);
+        std::strncpy(localBuffer, haldx::runtime::gameProfile().guest_root.c_str(), sizeof(localBuffer) - 1);
     }
 
     if (hr == 0) {
@@ -242,7 +242,7 @@ void shellFolderPathRust() {
             std::error_code ec;
             auto root = safe_weakly_canonical(std::filesystem::path(hostGameRoot));
             auto relative = safe_weakly_canonical(std::filesystem::path(resolved)).lexically_relative(root);
-            std::string guest = guestWorkingDirectory;
+            std::string guest = haldx::runtime::gameProfile().guest_root;
             if (!relative.empty() && relative != "." && relative.native().rfind("..", 0) != 0) {
                 for (const auto& part : relative) {
                     guest += "\\";

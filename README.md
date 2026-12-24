@@ -139,7 +139,10 @@ scripts/check.sh         # build + tests + lint + cargo test
 
 haldx es un **host genérico**: no conoce títulos, offsets, assets ni reglas de
 ningún juego en particular. Todo lo específico de un juego vive en un
-**cartucho** separado (una biblioteca compartida `.so`/`.dll`).
+**cartucho** separado (una biblioteca compartida `.so`/`.dll`). Los datos y
+políticas del juego (rutas, ejecutable, módulos, aliases, clamps de registro,
+thread tuning) se declaran en el estándar `GameProfile`
+([`docs/GAMEPROFILE.md`](docs/GAMEPROFILE.md)).
 
 Flujo de carga:
 
@@ -229,7 +232,8 @@ docs/              architecture, ABI, cartridge, graphics, roadmap, ADRs
 5. No game assets, executables or lifted proprietary code in this repository.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/ABI.md](docs/ABI.md),
-[docs/CARTRIDGE.md](docs/CARTRIDGE.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+[docs/CARTRIDGE.md](docs/CARTRIDGE.md), [docs/GAMEPROFILE.md](docs/GAMEPROFILE.md)
+and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## License
 
