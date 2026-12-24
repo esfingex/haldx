@@ -113,12 +113,15 @@ project directory, or manifest path.
 ## External cartridge repositories
 
 A real cartridge lives in its own repository, not in this console repository.
-That repository contains:
+The console provides the generic lift tools and scaffolding; the resulting
+project contains everything the game needs:
 
 - the lifted C (gitignored, generated locally from the user's own copy);
 - the hook layer (platform/game compatibility patches and input mappings);
-- a cartridge descriptor that boots the guest entry point;
-- config, tests and the parity oracle setup.
+- the game runtime/config and a cartridge descriptor that boots the guest
+  entry point;
+- tests, telemetry setup and the parity oracle.
 
-The console stays generic; it only loads the shared library and drives the
-cartridge lifecycle.
+The console stays generic; it does not ship game code, lifted C, game hooks or
+game-specific runtimes. It only provides the tools and loads the project's
+shared library, driving the cartridge lifecycle.

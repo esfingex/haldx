@@ -91,11 +91,15 @@ ningún juego en particular. Todo lo específico de un juego vive en un
 
 Flujo de carga:
 
-1. El usuario aporta su propia copia legal de un juego x86 y, con un lifter
-   externo, genera localmente el C recompilado del juego en el repositorio del
-   cartucho (fuera de este repo; nunca se versiona).
-2. El cartucho compila ese C junto con sus hooks, su configuración y su
-   descriptor, y exporta una única entrada C:
+1. El usuario aporta su propia copia legal de un juego x86 y usa las
+   herramientas de lift de haldx (normalización del ejecutable, escaneo de
+   seeds, catálogo de funciones, `pcrecomp` y parches) para generar
+   localmente el C recompilado. El resultado se guarda en un **proyecto de
+   cartucho separado** (fuera de este repo; nunca se versiona). Ese proyecto
+   contiene el C liftado, los hooks/parches propios del juego, su runtime y
+   su configuración; haldx no incorpora nada de eso.
+2. El proyecto del cartucho compila ese C junto con sus hooks, su
+   configuración y su descriptor, y exporta una única entrada C:
    `haldx_cartridge_get_desc()`.
 3. El host abre la biblioteca con `haldx_load_cartridge(path)` (o
    `haldx-console --project <dir>` / `--cartridge <ruta> --ticks N`). Si se
@@ -114,6 +118,28 @@ El contrato completo del descriptor y del manifiesto planificado está en
 [`docs/CARTRIDGE.md`](docs/CARTRIDGE.md); la separación de capas está en
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Este repositorio no contiene
 assets, ejecutables ni C recompilado de ningún juego.
+
+## Flujo de trabajo
+
+El valor de la consola está en el ciclo completo alrededor de un proyecto de
+cartucho:
+
+1. **Lift local**: las herramientas de haldx convierten la copia legal del
+   juego en un proyecto de cartucho separado; el C generado y los hooks
+   específicos viven en ese proyecto, no en este repo.
+2. **Índice y auditoría**: `haldx-forge index --project <dir>` construye un
+   índice estático del C liftado en `work/forge/` (`symbols.tsv`, `xrefs.tsv`,
+   `imports.tsv`, `unimplemented.tsv`, `map.md`, `tasks.md`,
+   `findings.json`), para consultar el código sin leer millones de líneas.
+3. **Correcciones seguras**: `haldx-forge fix --project <dir> --apply` genera
+   reglas HLE autocontenidas y con self-tests para imports con semántica
+   segura; los casos dudosos quedan en `fix_plan.md` para revisión.
+4. **Ejecución**: el proyecto construye su cartucho/player; haldx lo carga
+   con `--project <dir>` (o `--cartridge <ruta>`) y aporta el ciclo de vida,
+   servicios de plataforma y diagnóstico.
+5. **Medición y mejora**: telemetría, eventos estructurados y crash summaries
+   (`haldx/diag.h`) alimentan la siguiente iteración de hooks, HLE y
+   rendimiento.
 
 ## Repository layout
 
