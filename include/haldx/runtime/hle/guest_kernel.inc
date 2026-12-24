@@ -78,7 +78,7 @@ void enterCritical() {
     if(!mutex->try_lock()){
         uint32_t initial_owner = read32(address + 12);
         if (isCriticalDeadlocked(initial_owner, guestThreadId)) {
-            NFS_RUNTIME_LOG(ANDROID_LOG_WARN, "NFSU2",
+            NFS_RUNTIME_LOG(ANDROID_LOG_WARN, "haldx",
                 "Breaking critical section deadlock cycle: thread %u waiting for %08x (owner=%u)",
                 guestThreadId, address, initial_owner);
             bypassedCriticals[guestThreadId].push_back(address);
@@ -93,7 +93,7 @@ void enterCritical() {
         for(unsigned spins=0;!mutex->try_lock();++spins){
             uint32_t cur_owner = read32(address + 12);
             if (isCriticalDeadlocked(cur_owner, guestThreadId) || spins >= 400) {
-                NFS_RUNTIME_LOG(ANDROID_LOG_WARN, "NFSU2",
+                NFS_RUNTIME_LOG(ANDROID_LOG_WARN, "haldx",
                     "Breaking critical section %s: thread %u waiting for %08x (owner=%u, spins=%u)",
                     (spins >= 400) ? "spin stall" : "deadlock cycle", guestThreadId, address, cur_owner, spins);
                 bypassedCriticals[guestThreadId].push_back(address);
