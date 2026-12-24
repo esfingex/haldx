@@ -71,6 +71,36 @@ scripts/check.sh         # build + tests + lint + cargo test
     items and verification gates.
 - Tests + CI for Linux and Windows x86.
 
+## Cómo funciona / cómo cargar un juego
+
+haldx es un **host genérico**: no conoce títulos, offsets, assets ni reglas de
+ningún juego en particular. Todo lo específico de un juego vive en un
+**cartucho** separado (una biblioteca compartida `.so`/`.dll`).
+
+Flujo de carga:
+
+1. El usuario aporta su propia copia legal de un juego x86 y, con un lifter
+   externo, genera localmente el C recompilado del juego en el repositorio del
+   cartucho (fuera de este repo; nunca se versiona).
+2. El cartucho compila ese C junto con sus hooks, su configuración y su
+   descriptor, y exporta una única entrada C:
+   `haldx_cartridge_get_desc()`.
+3. El host abre la biblioteca con `haldx_load_cartridge(path)` (o
+   `haldx-console --cartridge <ruta> --ticks N`) y valida el descriptor
+   (`struct_size`, `id`, `tick`).
+4. El host conduce el ciclo de vida: `init(user, ctx)` opcional,
+   `haldx_tick(ctx, dt)` repetido, `haldx_present(ctx)` por frame y
+   `shutdown(user, ctx)` al descargar.
+5. El cartucho se encarga de la memoria invitada, la pila/CPU x86 traducida,
+   los hooks de juego, los archivos y las rutas de assets; el host solo aporta
+   los servicios comunes de `libhaldx` (contexto, logging, diagnóstico,
+   ventana/entrada/audio/gráficos según plataforma).
+
+El contrato completo del descriptor y del manifiesto planificado está en
+[`docs/CARTRIDGE.md`](docs/CARTRIDGE.md); la separación de capas está en
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Este repositorio no contiene
+assets, ejecutables ni C recompilado de ningún juego.
+
 ## Repository layout
 
 ```
@@ -81,7 +111,6 @@ src/gfx/           renderer seam (null backend in v0.1)
 src/port/          port kit implementation + optional SDL3 audio
 apps/console/      headless console executable
 games/demo/        demo cartridge (C++ + C guest stub)
-games/nfsu2/       marker pointing to the external nfsu2-haldx cartridge
 crates/haldx-tools Rust host-side tooling
 docs/              architecture, ABI, cartridge, graphics, roadmap, ADRs
 ```
@@ -106,6 +135,6 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/ABI.md](docs/ABI.md),
 MIT. See [LICENSE](LICENSE).
 
 haldx is an independent preservation project. It is not affiliated with or
-endorsed by Electronic Arts. Game titles, assets and trademarks belong to
+endorsed by any game publisher. Game titles, assets and trademarks belong to
 their respective owners. Users must provide their own legally owned game
 files.

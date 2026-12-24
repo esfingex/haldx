@@ -24,7 +24,7 @@ extern "C" {
 
 typedef struct haldx_cartridge_desc {
     uint32_t struct_size; /* sizeof(haldx_cartridge_desc) */
-    const char* id;       /* stable machine id, e.g. "nfsu2" */
+    const char* id;       /* stable machine id, e.g. "example" */
     const char* name;     /* human readable */
     const char* version;  /* cartridge version */
     void* user;           /* passed back to every callback */

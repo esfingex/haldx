@@ -82,11 +82,11 @@ a second renderer.
 - No Android packaging yet.
 - No game assets or lifted proprietary code in the repository.
 
-## Relationship to NFSU2 Revived
+## Relationship to existing cartridge projects
 
-The existing NFSU2 work proves the lifter, the host and the patches. haldx
-extracts the reusable console from it:
+Existing cartridge ports prove the lifter, the host and the patches. haldx
+extracts the reusable console from them:
 
 - `pcrecomp` remains the lifter.
-- The Windows host remains the parity oracle.
-- The NFSU2 cartridge will contain the generated C + hooks, not a new console.
+- A Windows host remains the parity oracle.
+- Each cartridge contains its generated C + hooks, not a new console.

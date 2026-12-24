@@ -20,8 +20,8 @@ The console opens the file, resolves the symbol, validates `struct_size` and
 ```c
 typedef struct haldx_cartridge_desc {
     uint32_t struct_size;
-    const char* id;       /* "nfsu2" */
-    const char* name;     /* "Need for Speed: Underground 2" */
+    const char* id;       /* stable machine id, e.g. "example" */
+    const char* name;     /* human-readable title */
     const char* version;  /* cartridge version */
     void* user;           /* passed back to callbacks */
     haldx_status (*init)(void* user, haldx_ctx* ctx);
@@ -71,23 +71,24 @@ provide their own legally owned files.
 v0.1 uses the descriptor for metadata. A future `haldx.cartridge` file will add:
 
 ```ini
-id = nfsu2
-name = Need for Speed: Underground 2
-version = 1.2
-library = nfsu2.dll
+id = example
+name = Example Game
+version = 1.0
+library = example_cartridge.so
 assets = game_root
 ```
 
 The console will validate the manifest and the descriptor agree.
 
-## NFSU2 as the first cartridge
+## External cartridge repositories
 
-`games/nfsu2/` will contain:
+A real cartridge lives in its own repository, not in this console repository.
+That repository contains:
 
-- the lifted C (gitignored, generated locally);
-- the hook layer (widescreen, HUD, regional cars, input);
+- the lifted C (gitignored, generated locally from the user's own copy);
+- the hook layer (platform/game compatibility patches and input mappings);
 - a cartridge descriptor that boots the guest entry point;
-- config and tests.
+- config, tests and the parity oracle setup.
 
-The Windows host from the NFSU2 project remains the parity oracle while the
-cartridge is brought up.
+The console stays generic; it only loads the shared library and drives the
+cartridge lifecycle.

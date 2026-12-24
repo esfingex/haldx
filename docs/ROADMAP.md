@@ -43,20 +43,20 @@ Gate: frame capture parity between the D3D9 oracle and DXVK for the same scene.
 - Integrate the existing `pcrecomp` runtime and generated C.
 - First lifted function executes; difftest against the Windows host.
 
-Gate: the documented NFSU2 CRT boundary is reached on both targets.
+Gate: the documented guest CRT boundary is reached on both targets.
 
-## v0.5 — NFSU2 cartridge
+## v0.5 — Reference cartridge
 
-- Boot, intro, menu, garage, race.
-- Widescreen/HUD, regional cars, input mapping.
-- Per-game hooks live in the external `nfsu2-haldx` cartridge, not in the
+- Boot, intro, menu, gameplay loop and save/load flow.
+- Display/input compatibility, game hooks and user-provided asset discovery.
+- Per-game hooks live in an external cartridge repository, not in the
   console.
 
-Gate: a scripted race reaches the same state as the Windows oracle.
+Gate: a scripted gameplay path reaches the same state as the reference host.
 
-## v1.0 — Multi-game family
+## v1.0 — Multi-cartridge family
 
-- Second title from the same engine family as a cartridge.
+- Second game as a cartridge using the same console.
 - Extract shared HLE/gfx work; delete per-game forks.
 - Document what is reusable and what is game-specific.
 

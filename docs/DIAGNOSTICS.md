@@ -47,8 +47,8 @@ If `fault_addr` is outside the guest mapping, `guest_fault` is omitted.
 ## Rules for cartridges
 
 - Initialize with the cartridge's own paths and game metadata; do not add
-  NFSU2 offsets or screen names here.
-- Emit game-specific events (pause/overlay/Engage/FEng state) through
+  game offsets or screen names here.
+- Emit game-specific events (UI, overlay, input or progression state) through
   `haldx_diag_emit`; keep messages stable for log parsing.
 - Register the guest RAM mapping after the guest memory is mapped; update it if
   the mapping changes.
