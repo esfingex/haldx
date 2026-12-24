@@ -114,7 +114,7 @@ scripts/check.sh         # build + tests + lint + cargo test
 - `haldx/port/dik.h` — generic SDL scancode → DirectInput (set-1) DIK table;
   `haldx/runtime/` also owns the shared guest memory/heap/frame-pacer, bridge
   arena, thunk code guard, runtime log headers and generic Win32 HLE modules
-  (`haldx/runtime/hle/guest_win32_{compat,window,core,gdi,tapi,comm}.inc`,
+  (`haldx/runtime/hle/guest_win32_{compat,window,core,gdi,tapi,comm}.inc` and `guest_threads.inc`,
   textually included by a cartridge runtime with its guest primitives).
   `haldx::haldx_port_sdl` exposes lightweight `SdlAudioStats` counters for
   audio telemetry.
