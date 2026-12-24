@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "core/context.h"
 
+#include "core/cartridge_manifest.h"
 #include "gfx/null_gfx.h"
 #include "haldx/version.h"
 
@@ -101,9 +102,20 @@ extern "C" HALDX_API haldx_status haldx_load_cartridge(haldx_ctx* ctx, const cha
     }
 
     try {
-        auto cartridge = std::make_unique<haldx::Cartridge>();
+        std::string resolved_path;
+        haldx::CartridgeManifest manifest;
         std::string error;
-        const haldx_status status = cartridge->load(path, ctx, error);
+        haldx_status status = haldx::resolve_cartridge(path, resolved_path, manifest, error);
+        if (status != HALDX_OK) {
+            context->logger.log(HALDX_LOG_ERROR, error);
+            return status;
+        }
+        if (context->game_root.empty() && !manifest.assets.empty()) {
+            context->game_root = manifest.assets;
+        }
+        auto cartridge = std::make_unique<haldx::Cartridge>();
+        status = cartridge->load(resolved_path, ctx, error,
+                                 manifest.present ? manifest.id.c_str() : nullptr);
         if (status != HALDX_OK) {
             context->logger.log(HALDX_LOG_ERROR, error);
             return status;
@@ -206,6 +218,11 @@ extern "C" HALDX_API const char* haldx_cartridge_version(const haldx_ctx* ctx) {
         return "";
     }
     return context->cartridge->version();
+}
+
+extern "C" HALDX_API const char* haldx_game_root(const haldx_ctx* ctx) {
+    const auto* context = haldx::to_context(ctx);
+    return context != nullptr ? context->game_root.c_str() : "";
 }
 
 extern "C" HALDX_API uint64_t haldx_frame_count(const haldx_ctx* ctx) {

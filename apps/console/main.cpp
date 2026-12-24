@@ -33,12 +33,16 @@ void stderr_logger(void* /*user*/, haldx_log_level level, const char* message) {
 }
 
 void usage(const char* argv0) {
-    std::fprintf(stderr,
-                 "usage: %s --cartridge <path> [--ticks <n>]\n"
-                 "\n"
-                 "  --cartridge  shared library exporting %s\n"
-                 "  --ticks      frames to run (default: 3)\n",
-                 argv0, HALDX_CARTRIDGE_ENTRY);
+    std::fprintf(
+        stderr,
+        "usage: %s (--cartridge <path> | --project <dir>) [--game-root <dir>] [--ticks <n>]\n"
+        "\n"
+        "  --cartridge  shared library, cartridge directory with haldx.cartridge,\n"
+        "               or the manifest file itself (entry: %s)\n"
+        "  --project    cartridge project directory containing haldx.cartridge\n"
+        "  --game-root  user-provided game data directory passed to the cartridge\n"
+        "  --ticks      frames to run (default: 3)\n",
+        argv0, HALDX_CARTRIDGE_ENTRY);
 }
 
 bool parse_ticks(const char* text, uint64_t& out) {
@@ -59,6 +63,8 @@ bool parse_ticks(const char* text, uint64_t& out) {
 
 int main(int argc, char** argv) {
     std::string cartridge_path;
+    std::string project_path;
+    std::string game_root;
     uint64_t ticks = 3;
 
     for (int i = 1; i < argc; ++i) {
@@ -69,6 +75,14 @@ int main(int argc, char** argv) {
         }
         if (arg == "--cartridge" && i + 1 < argc) {
             cartridge_path = argv[++i];
+            continue;
+        }
+        if (arg == "--project" && i + 1 < argc) {
+            project_path = argv[++i];
+            continue;
+        }
+        if (arg == "--game-root" && i + 1 < argc) {
+            game_root = argv[++i];
             continue;
         }
         if (arg == "--ticks" && i + 1 < argc) {
@@ -83,15 +97,24 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    if (cartridge_path.empty()) {
+    if (cartridge_path.empty() && project_path.empty()) {
         usage(argv[0]);
         return 2;
+    }
+    if (!cartridge_path.empty() && !project_path.empty()) {
+        std::fprintf(stderr, "haldx-console: use either --cartridge or --project, not both\n");
+        usage(argv[0]);
+        return 2;
+    }
+    if (cartridge_path.empty()) {
+        cartridge_path = project_path;
     }
 
     haldx_config config{};
     config.struct_size = sizeof(haldx_config);
     config.log = stderr_logger;
     config.flags = HALD_X_FLAG_HEADLESS;
+    config.game_root = game_root.empty() ? nullptr : game_root.c_str();
 
     haldx_ctx* ctx = haldx_create(&config);
     if (ctx == nullptr) {
@@ -110,6 +133,9 @@ int main(int argc, char** argv) {
 
     std::printf("cartridge: %s %s (%s)\n", haldx_cartridge_id(ctx), haldx_cartridge_version(ctx),
                 haldx_cartridge_name(ctx));
+    if (haldx_game_root(ctx) != nullptr && haldx_game_root(ctx)[0] != '\0') {
+        std::printf("game_root: %s\n", haldx_game_root(ctx));
+    }
 
     status = haldx_run(ctx, ticks);
     if (status != HALDX_OK) {

@@ -21,7 +21,8 @@ public:
     Cartridge(const Cartridge&) = delete;
     Cartridge& operator=(const Cartridge&) = delete;
 
-    haldx_status load(std::string_view path, haldx_ctx* ctx, std::string& error);
+    haldx_status load(std::string_view path, haldx_ctx* ctx, std::string& error,
+                      const char* expected_id = nullptr);
     void unload(haldx_ctx* ctx);
 
     haldx_status tick(haldx_ctx* ctx, double dt_seconds);

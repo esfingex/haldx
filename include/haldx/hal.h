@@ -72,8 +72,9 @@ HALDX_API const char* haldx_status_string(haldx_status status);
 HALDX_API haldx_ctx* haldx_create(const haldx_config* config);
 HALDX_API void haldx_destroy(haldx_ctx* ctx);
 
-/* Loads a cartridge shared library (see haldx/cartridge.h) and runs its init
- * callback. Returns HALDX_ERR_ALREADY_LOADED if one is already loaded. */
+/* Loads a cartridge and runs its init callback. `path` may be a shared
+ * library, a directory containing haldx.cartridge, or the manifest file.
+ * Returns HALDX_ERR_ALREADY_LOADED if one is already loaded. */
 HALDX_API haldx_status haldx_load_cartridge(haldx_ctx* ctx, const char* path);
 HALDX_API void haldx_unload_cartridge(haldx_ctx* ctx);
 
@@ -95,6 +96,8 @@ HALDX_API void haldx_log(haldx_ctx* ctx, haldx_log_level level, const char* mess
 HALDX_API const char* haldx_cartridge_id(const haldx_ctx* ctx);
 HALDX_API const char* haldx_cartridge_name(const haldx_ctx* ctx);
 HALDX_API const char* haldx_cartridge_version(const haldx_ctx* ctx);
+
+HALDX_API const char* haldx_game_root(const haldx_ctx* ctx);
 
 HALDX_API uint64_t haldx_frame_count(const haldx_ctx* ctx);
 

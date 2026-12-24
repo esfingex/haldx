@@ -26,7 +26,9 @@ haldx is a **console** plus **cartridges**, not a single monolithic port.
 ## The two contracts
 
 1. **Cartridge contract** (`haldx/cartridge.h`): a shared library exports one
-   C entry point returning a descriptor with `init`/`tick`/`shutdown`.
+   C entry point returning a descriptor with `init`/`tick`/`shutdown`. A
+   project directory may add a `haldx.cartridge` manifest (`id`, `library`,
+   `assets`, metadata); the console resolves it before loading the library.
 2. **Host C ABI** (`haldx/hal.h`): the console's stable surface for cartridges,
    embedders and future Rust modules.
 

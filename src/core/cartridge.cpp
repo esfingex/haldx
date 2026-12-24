@@ -2,6 +2,7 @@
 #include "core/cartridge.h"
 
 #include <cstdint>
+#include <cstring>
 #include <exception>
 
 namespace haldx {
@@ -11,7 +12,8 @@ constexpr const char* kEmpty = "";
 
 } // namespace
 
-haldx_status Cartridge::load(std::string_view path, haldx_ctx* ctx, std::string& error) {
+haldx_status Cartridge::load(std::string_view path, haldx_ctx* ctx, std::string& error,
+                             const char* expected_id) {
     if (desc_ != nullptr) {
         error = "a cartridge is already loaded";
         return HALDX_ERR_ALREADY_LOADED;
@@ -49,6 +51,13 @@ haldx_status Cartridge::load(std::string_view path, haldx_ctx* ctx, std::string&
     }
     if (desc->id == nullptr || desc->tick == nullptr) {
         error = "cartridge descriptor is missing id or tick";
+        library_.close();
+        return HALDX_ERR_CARTRIDGE_ABI;
+    }
+    if (expected_id != nullptr && expected_id[0] != '\0' &&
+        std::strcmp(desc->id, expected_id) != 0) {
+        error = "cartridge manifest id '" + std::string(expected_id) +
+                "' does not match descriptor id '" + desc->id + "'";
         library_.close();
         return HALDX_ERR_CARTRIDGE_ABI;
     }

@@ -31,6 +31,18 @@ ctest --preset dev
   --ticks 3
 ```
 
+Para un proyecto de cartucho con manifiesto `haldx.cartridge` en su raíz:
+
+```bash
+./build/dev/bin/haldx-console \
+  --project /path/to/cartridge-project \
+  --game-root /path/to/user-game-files \
+  --ticks 3
+```
+
+`--cartridge` acepta también un directorio de proyecto o el propio archivo
+`haldx.cartridge`; `--project` es el alias explícito para directorios.
+
 On Windows the cartridge is `demo_cartridge.dll` (usually under
 `build/dev/bin/Debug/`), and the preset is `windows-x86`.
 
@@ -86,8 +98,10 @@ Flujo de carga:
    descriptor, y exporta una única entrada C:
    `haldx_cartridge_get_desc()`.
 3. El host abre la biblioteca con `haldx_load_cartridge(path)` (o
-   `haldx-console --cartridge <ruta> --ticks N`) y valida el descriptor
-   (`struct_size`, `id`, `tick`).
+   `haldx-console --project <dir>` / `--cartridge <ruta> --ticks N`). Si se
+   pasa un directorio o un `haldx.cartridge`, el host resuelve el manifiesto
+   (`id`, `name`, `version`, `library`, `assets`), valida que el `id` coincida
+   con el descriptor y usa `assets` como `game_root` si no se pasó uno.
 4. El host conduce el ciclo de vida: `init(user, ctx)` opcional,
    `haldx_tick(ctx, dt)` repetido, `haldx_present(ctx)` por frame y
    `shutdown(user, ctx)` al descargar.

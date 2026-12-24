@@ -29,6 +29,7 @@ int main(void) {
     haldx_ctx* ctx = haldx_create(&config);
     HALDX_CHECK(ctx != NULL);
     HALDX_CHECK(strcmp(haldx_cartridge_id(ctx), "") == 0);
+    HALDX_CHECK(strcmp(haldx_game_root(ctx), "") == 0);
     HALDX_CHECK(haldx_tick(ctx, 1.0 / 60.0) == HALDX_ERR_NO_CARTRIDGE);
     HALDX_CHECK(haldx_tick(ctx, -1.0) == HALDX_ERR_INVALID_ARGUMENT);
     HALDX_CHECK(haldx_present(ctx) == HALDX_OK);

@@ -41,10 +41,11 @@ Rules:
 ## Lifecycle
 
 ```
-haldx_load_cartridge(path)
+haldx_load_cartridge(path-or-directory)
+  resolve manifest/library if needed
   open library
   resolve haldx_cartridge_get_desc
-  validate descriptor
+  validate descriptor (and manifest id if present)
   init(user, ctx)            optional
   -> loaded
 
@@ -66,19 +67,48 @@ haldx_unload_cartridge(ctx)
 The cartridge must **not** contain game assets in this repository. Users
 provide their own legally owned files.
 
-## Planned manifest
+## Manifest (`haldx.cartridge`)
 
-v0.1 uses the descriptor for metadata. A future `haldx.cartridge` file will add:
+A cartridge project can place a `haldx.cartridge` file at its root:
 
 ```ini
+# optional comments with # or ;
 id = example
 name = Example Game
 version = 1.0
-library = example_cartridge.so
-assets = game_root
+library = build/bin/example_cartridge.so
+assets = game_data
 ```
 
-The console will validate the manifest and the descriptor agree.
+Fields:
+
+- `id` (optional): stable machine id; if present, it must match the loaded
+  descriptor's `id` or loading fails with `HALDX_ERR_CARTRIDGE_ABI`.
+- `name` / `version` (optional): metadata for tools and diagnostics.
+- `library` (required): shared library path relative to the manifest
+  directory (or absolute). If it has no extension, the host tries the
+  platform suffix (`.so` / `.dll` / `.dylib`) with and without a `lib`
+  prefix.
+- `assets` (optional): directory with user-provided game data, relative to
+  the manifest directory. It becomes `haldx_game_root(ctx)` when the context
+  was created without `game_root` (`--game-root` overrides it).
+
+Loading forms:
+
+```bash
+# explicit shared library
+haldx-console --cartridge build/bin/example_cartridge.so
+
+# cartridge project directory (reads <dir>/haldx.cartridge)
+haldx-console --project /path/to/example-cartridge
+
+# manifest file directly (or any directory via --cartridge)
+haldx-console --cartridge /path/to/example-cartridge/haldx.cartridge
+```
+
+`haldx_load_cartridge(ctx, path)` accepts the same path forms. The console
+never guesses a project: the caller selects it explicitly by library path,
+project directory, or manifest path.
 
 ## External cartridge repositories
 

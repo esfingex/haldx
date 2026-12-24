@@ -25,7 +25,8 @@ Gate: `ctest`, `cargo test`, format check, build on Linux and Windows x86.
 - Port kit: generic config loader, SDL3 key/pad remap parser, AntiMicroX
   `.amgp` reader, PCM mixer and SDL3 audio output (`haldx::port`). Landed
   early; packaging and runtime-header ownership remain as debt.
-- Cartridge manifest (`haldx.cartridge`) and asset root.
+- Cartridge manifest (`haldx.cartridge`), project-directory loading and
+  asset root .
 
 Gate: a guest entry point reaches a deterministic stub on both targets.
 
