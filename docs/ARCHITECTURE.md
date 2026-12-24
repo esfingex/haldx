@@ -77,7 +77,7 @@ remain POSIX-only until the v0.4 guest runtime settles their ownership.
 | `haldx::d3d9` | Optional Linux static library: D3D9 → DXVK Native bridge, COM/resource lifetime rules, presentation letterboxing, DXVK window helper and platform hooks. Built when `HALD_X_DXVK_INCLUDE_DIR` points at DXVK Native headers. |
 | `haldx::sdl3_host` | Optional generic SDL3 host kit: window/event loop, D3D9 host-window binding, resize/aspect policy, keyboard/gamepad translation and remap, AntiMicroX profile reload, screenshots, scripted-key scheduling. Cartridge callbacks inject game input policy and guest calls. |
 | `haldx/port/dik.h` | Generic SDL scancode → DirectInput set-1 DIK table. |
-| `haldx/runtime/` | Shared transitional guest-runtime headers (guest memory/heap, frame pacer, bridge arena, thunk code guard, runtime log with `HALDX_LOG_LEVEL`, graphics-cache ABI). |
+| `haldx/runtime/` | Shared transitional guest-runtime headers (guest memory/heap, frame pacer, bridge arena, thunk code guard, runtime log with `HALDX_LOG_LEVEL`, graphics-cache ABI) and generic Win32 HLE modules (`runtime/hle/guest_win32_{core,gdi,tapi,comm}.inc`). |
 
 Game profiles pass game-specific facts into the bridge (for example a
 retained depth-descriptor output address) through small setters instead of

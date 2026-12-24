@@ -210,7 +210,9 @@ endif()
 
 install(DIRECTORY include/haldx
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-    FILES_MATCHING PATTERN "*.h"
+    FILES_MATCHING
+        PATTERN "*.h"
+        PATTERN "*.inc"
 )
 
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/include/haldx/version.h"
