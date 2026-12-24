@@ -83,6 +83,7 @@ find_package(Threads REQUIRED)
 add_library(haldx_port STATIC
     src/port/config.cpp
     src/port/audio_watchdog.cpp
+    src/port/performance_tuner.cpp
 )
 target_include_directories(haldx_port
     PUBLIC

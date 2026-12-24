@@ -1,9 +1,33 @@
 // SPDX-License-Identifier: MIT
+#include <haldx/port/audio_watchdog.h>
+
+#if defined(_WIN32)
+
+namespace haldx::audio_watchdog {
+
+void notifyCallbackRendered() {}
+void serviceSyntheticClock(haldx::port::PcmMixer&) {}
+bool isCallbackStalled() {
+    return false;
+}
+long long lastCallbackAgeMs() {
+    return -1;
+}
+bool canAttemptReconnect() {
+    return true;
+}
+void recordReconnectAttempt() {}
+void startWatchdogThread(haldx::port::PcmMixer&) {}
+void stopWatchdogThread() {}
+
+} // namespace haldx::audio_watchdog
+
+#else
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <dlfcn.h>
-#include <haldx/port/audio_watchdog.h>
 #include <pthread.h>
 #include <thread>
 
@@ -134,3 +158,5 @@ void stopWatchdogThread() {
 }
 
 } // namespace haldx::audio_watchdog
+
+#endif
