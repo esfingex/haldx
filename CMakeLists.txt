@@ -150,6 +150,33 @@ if(UNIX AND NOT APPLE AND HALD_X_DXVK_INCLUDE_DIR AND EXISTS "${HALD_X_DXVK_INCL
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     )
+    if(HALD_SDL3_FOUND)
+        add_library(haldx_sdl3_host STATIC
+            src/platform/linux/sdl3_host.cpp
+        )
+        target_include_directories(haldx_sdl3_host
+            PUBLIC
+                $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+                $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+                ${HALD_SDL3_INCLUDE_DIRS}
+            PRIVATE
+                "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        )
+        target_link_libraries(haldx_sdl3_host
+            PUBLIC haldx::d3d9 haldx::port ${HALD_SDL3_LIBRARIES}
+        )
+        target_compile_options(haldx_sdl3_host PRIVATE -Wno-unused-parameter -Wno-missing-field-initializers)
+        add_library(haldx::sdl3_host ALIAS haldx_sdl3_host)
+        set_target_properties(haldx_sdl3_host PROPERTIES EXPORT_NAME sdl3_host)
+        install(TARGETS haldx_sdl3_host
+            EXPORT haldxTargets
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+        )
+        message(STATUS "haldx: generic SDL3 host kit enabled")
+    else()
+        message(STATUS "haldx: generic SDL3 host kit skipped (SDL3 not found)")
+    endif()
     message(STATUS "haldx: generic D3D9 player bridge enabled (${HALD_X_DXVK_INCLUDE_DIR})")
 else()
     message(STATUS "haldx: generic D3D9 player bridge skipped (set HALD_X_DXVK_INCLUDE_DIR to DXVK Native headers)")

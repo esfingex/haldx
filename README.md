@@ -107,6 +107,13 @@ scripts/check.sh         # build + tests + lint + cargo test
 - `haldx::d3d9` — optional generic D3D9 → DXVK Native bridge, DXVK window and
   platform hooks (built when `HALD_X_DXVK_INCLUDE_DIR` points at DXVK Native
   headers).
+- `haldx::sdl3_host` — optional generic SDL3 host kit: window/event loop,
+  D3D9 host-window binding, resize policy, keyboard/pad remap, AntiMicroX
+  profile reload, screenshots and scheduled scripted keys. Game input policy
+  and guest calls are supplied through callbacks.
+- `haldx/port/dik.h` — generic SDL scancode → DirectInput (set-1) DIK table;
+  `haldx/runtime/` also owns the shared guest memory/heap/frame-pacer and
+  runtime log headers.
 - `demo_cartridge` — C++ cartridge that calls a plain C "guest" function,
   proving the C/C++ boundary and the cartridge contract.
 - `haldx::port` — reusable config loader, SDL3 key/pad remap parser,
@@ -196,7 +203,7 @@ src/core/          console implementation (C++)
 src/gfx/           renderer seam (null backend in v0.1)
 src/port/          port kit implementation + optional SDL3 audio
 src/d3d9/          optional generic D3D9 → DXVK Native bridge
-src/platform/      optional generic Linux DXVK window / D3D9 hooks
+src/platform/      optional generic Linux DXVK window, D3D9 hooks, SDL3 host kit
 apps/console/      haldx + haldx-console executables
 tools/lift/        generic lift driver (normalize_exe, run_lift, haldx_lift)
 patches/pcrecomp/  generic pcrecomp patches used by the lift driver

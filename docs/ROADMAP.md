@@ -24,9 +24,13 @@ Gate: `ctest`, `cargo test`, format check, build on Linux and Windows x86.
 - Android platform backend (dlopen, AAudio, ANativeWindow) — compile-only first.
 - Port kit: generic config loader, SDL3 key/pad remap parser, AntiMicroX
   `.amgp` reader, PCM mixer and SDL3 audio output (`haldx::port`). Landed
-  early; packaging and runtime-header ownership remain as debt.
+  early; runtime-header ownership is now shared from `haldx/runtime/` and
+  `haldx/port/dik.h` .
 - Cartridge manifest (`haldx.cartridge`), project-directory loading and
   asset root .
+- Generic SDL3 host kit (`haldx::sdl3_host`) with window/event loop, D3D9
+  host-window binding, remap, AntiMicroX profiles, screenshots and scripted
+  keys .
 
 Gate: a guest entry point reaches a deterministic stub on both targets.
 

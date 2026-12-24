@@ -74,6 +74,8 @@ haldx_unload_cartridge(ctx)
 
 - the generated C code from the lifter (`gen/`);
 - game-specific hooks, patches and the game runtime;
+- optional use of `haldx::sdl3_host` / `haldx::d3d9` for the generic
+  window, input and D3D9 → DXVK services;
 - config: offsets, widescreen, input mappings, file redirections;
 - a `haldx.cartridge` manifest with metadata and asset root.
 
