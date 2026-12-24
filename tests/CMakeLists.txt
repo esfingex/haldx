@@ -61,6 +61,17 @@ if(TARGET demo_cartridge)
     add_test(NAME haldx.cartridge COMMAND test_cartridge "$<TARGET_FILE:demo_cartridge>")
 endif()
 
+add_executable(test_bridge_arena test_bridge_arena.cpp)
+target_include_directories(test_bridge_arena PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/include")
+target_link_libraries(test_bridge_arena PRIVATE haldx::haldx)
+haldx_set_warnings(test_bridge_arena)
+add_test(NAME haldx.bridge_arena COMMAND test_bridge_arena)
+
+add_executable(test_thunk_guard test_thunk_guard.cpp)
+target_include_directories(test_thunk_guard PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/include")
+haldx_set_warnings(test_thunk_guard)
+add_test(NAME haldx.thunk_guard COMMAND test_thunk_guard)
+
 add_library(test_interactive_cartridge SHARED interactive_cartridge.cpp)
 target_link_libraries(test_interactive_cartridge PRIVATE haldx::haldx)
 

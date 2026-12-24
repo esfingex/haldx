@@ -112,8 +112,9 @@ scripts/check.sh         # build + tests + lint + cargo test
   profile reload, screenshots and scheduled scripted keys. Game input policy
   and guest calls are supplied through callbacks.
 - `haldx/port/dik.h` — generic SDL scancode → DirectInput (set-1) DIK table;
-  `haldx/runtime/` also owns the shared guest memory/heap/frame-pacer and
-  runtime log headers.
+  `haldx/runtime/` also owns the shared guest memory/heap/frame-pacer, bridge
+  arena, thunk code guard and runtime log headers. `haldx::haldx_port_sdl`
+  exposes lightweight `SdlAudioStats` counters for audio telemetry.
 - `demo_cartridge` — C++ cartridge that calls a plain C "guest" function,
   proving the C/C++ boundary and the cartridge contract.
 - `haldx::port` — reusable config loader, SDL3 key/pad remap parser,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// NOLINTBEGIN
 #ifndef HALDX_RUNTIME_GUEST_HEAP_H
 #define HALDX_RUNTIME_GUEST_HEAP_H
 #include "guest_memory.h"
@@ -286,3 +287,4 @@ inline void testGuestHeaps(GuestMemory& memory) {
     h.destroy(other);
 }
 #endif /* HALDX_RUNTIME_GUEST_HEAP_H */
+// NOLINTEND

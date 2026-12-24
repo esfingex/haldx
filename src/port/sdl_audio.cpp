@@ -6,6 +6,7 @@
 // reuses the same mixer -> SDL3 path instead of copying the desktop glue.
 #include <SDL3/SDL.h>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <haldx/port/audio_mixer.h>
 #include <haldx/port/sdl_audio.h>
@@ -19,6 +20,9 @@ PcmMixer* g_mixer = nullptr;
 AudioRenderedCallback g_rendered = nullptr;
 SDL_AudioStream* g_stream = nullptr;
 std::atomic<bool> g_running{false};
+std::atomic<uint64_t> g_callbacks{0};
+std::atomic<uint64_t> g_rendered_frames{0};
+std::atomic<uint64_t> g_render_ns{0};
 
 void SDLCALL renderAudio(void*, SDL_AudioStream* output, int additional, int) {
     if (!g_running.load(std::memory_order_relaxed) || additional <= 0) {
@@ -28,6 +32,7 @@ void SDLCALL renderAudio(void*, SDL_AudioStream* output, int additional, int) {
     if (frames <= 0) {
         return;
     }
+    const auto start = std::chrono::steady_clock::now();
     static thread_local std::vector<float> buffer;
     buffer.assign(static_cast<size_t>(frames) * 2, 0.0f);
     if (g_mixer != nullptr) {
@@ -37,6 +42,12 @@ void SDLCALL renderAudio(void*, SDL_AudioStream* output, int additional, int) {
     if (g_rendered != nullptr) {
         g_rendered();
     }
+    const auto spent = std::chrono::steady_clock::now() - start;
+    g_callbacks.fetch_add(1, std::memory_order_relaxed);
+    g_rendered_frames.fetch_add(static_cast<uint64_t>(frames), std::memory_order_relaxed);
+    g_render_ns.fetch_add(
+        static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(spent).count()),
+        std::memory_order_relaxed);
 }
 
 } // namespace
@@ -97,6 +108,20 @@ void stopSdlAudio() {
     }
     g_mixer = nullptr;
     g_rendered = nullptr;
+}
+
+SdlAudioStats sdlAudioStats() {
+    SdlAudioStats stats;
+    stats.callbacks = g_callbacks.load(std::memory_order_relaxed);
+    stats.rendered_frames = g_rendered_frames.load(std::memory_order_relaxed);
+    stats.render_ns = g_render_ns.load(std::memory_order_relaxed);
+    return stats;
+}
+
+void resetSdlAudioStats() {
+    g_callbacks.store(0, std::memory_order_relaxed);
+    g_rendered_frames.store(0, std::memory_order_relaxed);
+    g_render_ns.store(0, std::memory_order_relaxed);
 }
 
 } // namespace haldx::port

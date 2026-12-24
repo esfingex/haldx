@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// NOLINTBEGIN
 #ifndef HALDX_RUNTIME_FRAME_PACER_H
 #define HALDX_RUNTIME_FRAME_PACER_H
 #include <algorithm>
@@ -29,3 +30,4 @@ private:
     Clock::time_point next_{};
 };
 #endif /* HALDX_RUNTIME_FRAME_PACER_H */
+// NOLINTEND

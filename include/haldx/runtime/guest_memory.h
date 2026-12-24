@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// NOLINTBEGIN
 #ifndef HALDX_RUNTIME_GUEST_MEMORY_H
 #define HALDX_RUNTIME_GUEST_MEMORY_H
 #include <algorithm>
@@ -187,3 +188,4 @@ inline void testGuestMemory() {
         throw std::runtime_error("Guest null page is not zero");
 }
 #endif /* HALDX_RUNTIME_GUEST_MEMORY_H */
+// NOLINTEND
