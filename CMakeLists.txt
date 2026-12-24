@@ -125,6 +125,36 @@ if(HALD_SDL3_FOUND)
     message(STATUS "haldx: SDL3 audio port target enabled")
 endif()
 
+set(HALD_X_DXVK_INCLUDE_DIR "" CACHE PATH "DXVK Native include directory (for the generic D3D9 player bridge)")
+if(UNIX AND NOT APPLE AND HALD_X_DXVK_INCLUDE_DIR AND EXISTS "${HALD_X_DXVK_INCLUDE_DIR}/d3d9.h")
+    add_library(haldx_d3d9 STATIC
+        src/d3d9/d3d9_bridge.cpp
+        src/platform/linux/dxvk_window.cpp
+        src/platform/linux/d3d9_platform.cpp
+    )
+    target_include_directories(haldx_d3d9
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+        PRIVATE
+            "${HALD_X_DXVK_INCLUDE_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    )
+    target_link_libraries(haldx_d3d9 PUBLIC haldx::haldx PRIVATE ${CMAKE_DL_LIBS})
+    target_compile_definitions(haldx_d3d9 PRIVATE HALD_X_D3D9_BACKEND=1)
+    target_compile_options(haldx_d3d9 PRIVATE -Wno-unused-parameter -Wno-missing-field-initializers -Wno-sign-compare)
+    add_library(haldx::d3d9 ALIAS haldx_d3d9)
+    set_target_properties(haldx_d3d9 PROPERTIES EXPORT_NAME d3d9)
+    install(TARGETS haldx_d3d9
+        EXPORT haldxTargets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    )
+    message(STATUS "haldx: generic D3D9 player bridge enabled (${HALD_X_DXVK_INCLUDE_DIR})")
+else()
+    message(STATUS "haldx: generic D3D9 player bridge skipped (set HALD_X_DXVK_INCLUDE_DIR to DXVK Native headers)")
+endif()
+
 add_subdirectory(apps/console)
 
 if(HALD_X_BUILD_DEMO)

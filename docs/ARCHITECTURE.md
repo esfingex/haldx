@@ -26,11 +26,13 @@ haldx is a **console** plus **cartridges**, not a single monolithic port.
 ## The two contracts
 
 1. **Cartridge contract** (`haldx/cartridge.h`): a shared library exports one
-   C entry point returning a descriptor with `init`/`tick`/`shutdown`. A
-   project directory may add a `haldx.cartridge` manifest (`id`, `library`,
-   `assets`, metadata); the console resolves it before loading the library.
+   required C entry point returning a descriptor with `init`/`tick`/`shutdown`
+   and may export an optional `haldx_cartridge_run(ctx)` for a
+   cartridge-driven window/event loop. A project directory may add a
+   `haldx.cartridge` manifest (`id`, `library`, `assets`, `executable`,
+   metadata); the console resolves it before loading the library.
 2. **Host C ABI** (`haldx/hal.h`): the console's stable surface for cartridges,
-   embedders and future Rust modules.
+   embedders and future Rust modules, including `haldx_run_interactive`.
 
 The game's x86 calling conventions (`cdecl`, `stdcall`, `thiscall`, `fastcall`)
 are a third, *guest* ABI. They belong to the lifter/HLE and never leak into the
@@ -68,13 +70,24 @@ guest-runtime headers under `include/haldx/runtime/` are transitional and not
 part of the portable port-kit contract yet; `guest_memory.h`/`guest_heap.h`
 remain POSIX-only until the v0.4 guest runtime settles their ownership.
 
+## Generic platform services
+
+| Target | Contents |
+|---|---|
+| `haldx::d3d9` | Optional Linux static library: D3D9 → DXVK Native bridge, COM/resource lifetime rules, presentation letterboxing, DXVK window helper and platform hooks. Built when `HALD_X_DXVK_INCLUDE_DIR` points at DXVK Native headers. |
+
+Game profiles pass game-specific facts into the bridge (for example a
+retained depth-descriptor output address) through small setters instead of
+hardcoded addresses in the generic code.
+
 ## Graphics
 
-The console presents the game's **Direct3D 9 contract**. On Android the backend
-is DXVK Native; on Windows it can be native D3D9 (reference/oracle) or DXVK.
-DXVK is a dependency and is never rewritten. The per-game layer contains
-widescreen, HUD, shader/state quirks and input mappings — hooks and config, not
-a second renderer.
+The console presents the game's **Direct3D 9 contract**. On Linux the generic
+`haldx::d3d9` bridge targets DXVK Native; on Android the backend is DXVK
+Native; on Windows it can be native D3D9 (reference/oracle) or DXVK. DXVK is
+a dependency and is never rewritten. The per-game layer contains widescreen,
+HUD, shader/state quirks and input mappings — hooks and config, not a second
+renderer.
 
 ## Non-goals for v0.1
 

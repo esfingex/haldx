@@ -52,3 +52,13 @@ if(TARGET demo_cartridge)
     add_dependencies(test_cartridge demo_cartridge)
     add_test(NAME haldx.cartridge COMMAND test_cartridge "$<TARGET_FILE:demo_cartridge>")
 endif()
+
+add_library(test_interactive_cartridge SHARED interactive_cartridge.cpp)
+target_link_libraries(test_interactive_cartridge PRIVATE haldx::haldx)
+
+add_executable(test_interactive test_interactive.cpp)
+target_include_directories(test_interactive PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(test_interactive PRIVATE haldx::haldx)
+haldx_set_warnings(test_interactive)
+add_dependencies(test_interactive test_interactive_cartridge)
+add_test(NAME haldx.interactive COMMAND test_interactive "$<TARGET_FILE:test_interactive_cartridge>")

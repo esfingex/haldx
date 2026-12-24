@@ -28,7 +28,7 @@ haldx uses the **C ABI** at every module boundary because it is:
 7. **Explicit thread-safety.** v0.1 is single-threaded: all calls on a context
    come from the same thread.
 8. **Exported symbols only.** `-fvisibility=hidden` plus `HALDX_API` (or
-   `HALDX_CARTRIDGE_API` for the cartridge entry point).
+   `HALDX_CARTRIDGE_API` for the cartridge entry points).
 9. **Versioning.** `HALD_X_ABI_VERSION` bumps only for incompatible changes;
    additive fields use `struct_size`.
 
@@ -58,6 +58,13 @@ extern "C" HALDX_API haldx_ctx* haldx_create(const haldx_config* config) {
 ```
 
 The implementation is C++ internally; the symbol and calling convention are C.
+
+## Optional interactive cartridge entry
+
+`haldx_run_interactive(ctx, &exit_code)` resolves the optional
+`haldx_cartridge_run(haldx_ctx*)` symbol from the loaded cartridge. It returns
+`HALDX_ERR_UNSUPPORTED` when the cartridge only supports the headless
+`tick`/`present` loop, so existing cartridges remain compatible.
 
 ## Guest ABI vs host ABI
 

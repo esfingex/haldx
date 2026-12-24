@@ -89,6 +89,11 @@ HALDX_API haldx_status haldx_present(haldx_ctx* ctx);
  * error. max_ticks == 0 is a no-op. */
 HALDX_API haldx_status haldx_run(haldx_ctx* ctx, uint64_t max_ticks);
 
+/* Runs the optional interactive entry point exported by the cartridge
+ * (HALDX_CARTRIDGE_RUN_ENTRY). Returns HALDX_ERR_UNSUPPORTED when the
+ * cartridge only supports headless tick/present. exit_code may be NULL. */
+HALDX_API haldx_status haldx_run_interactive(haldx_ctx* ctx, int* exit_code);
+
 HALDX_API void haldx_log(haldx_ctx* ctx, haldx_log_level level, const char* message);
 
 /* Metadata of the loaded cartridge; empty strings when none is loaded. The

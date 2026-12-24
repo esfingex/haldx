@@ -38,6 +38,8 @@ int main(int argc, char** argv) {
 
     HALDX_CHECK(haldx_run(ctx, 3) == HALDX_OK);
     HALDX_CHECK(haldx_frame_count(ctx) == 3);
+    int exit_code = -1;
+    HALDX_CHECK(haldx_run_interactive(ctx, &exit_code) == HALDX_ERR_UNSUPPORTED);
 
     haldx_unload_cartridge(ctx);
     HALDX_CHECK(std::strcmp(haldx_cartridge_id(ctx), "") == 0);
@@ -68,6 +70,7 @@ int main(int argc, char** argv) {
             << "id = demo\n"
             << "name = Demo Cartridge\n"
             << "version = 0.1.0\n"
+            << "executable = DEMO.EXE\n"
             << "library = " << demo_library_base.generic_string() << "\n"
             << "assets = assets\n";
     }
@@ -87,6 +90,35 @@ int main(int argc, char** argv) {
                 (root / "assets").lexically_normal());
     haldx_unload_cartridge(manifest_ctx);
     haldx_destroy(manifest_ctx);
+
+    // Executable lookup: a game executable matching the manifest's
+    // `executable` resolves the project through HALDX_CARTRIDGE_PATH and uses
+    // the executable's directory as game_root.
+    const fs::path game_root = root / "game";
+    fs::create_directories(game_root, ec);
+    HALDX_CHECK(!ec);
+    const fs::path game_exe = game_root / "DEMO.EXE";
+    {
+        std::ofstream out(game_exe);
+        HALDX_CHECK(out.good());
+        out << "MZ";
+    }
+    setenv("HALDX_CARTRIDGE_PATH", root.string().c_str(), 1);
+    haldx_ctx* exe_ctx = haldx_create(&config);
+    HALDX_CHECK(exe_ctx != nullptr);
+    status = haldx_load_cartridge(exe_ctx, game_exe.string().c_str());
+    unsetenv("HALDX_CARTRIDGE_PATH");
+    if (status != HALDX_OK) {
+        std::fprintf(stderr, "executable lookup failed: %s\n", haldx_status_string(status));
+        haldx_destroy(exe_ctx);
+        fs::remove_all(root, ec);
+        return 1;
+    }
+    HALDX_CHECK(std::strcmp(haldx_cartridge_id(exe_ctx), "demo") == 0);
+    HALDX_CHECK(fs::path(haldx_game_root(exe_ctx)).lexically_normal() ==
+                game_root.lexically_normal());
+    haldx_unload_cartridge(exe_ctx);
+    haldx_destroy(exe_ctx);
 
     // A manifest id that disagrees with the cartridge descriptor must fail
     // before init runs.

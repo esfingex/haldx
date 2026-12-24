@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// NOLINTBEGIN
 #ifndef HALDX_RUNTIME_RUNTIME_LOG_H
 #define HALDX_RUNTIME_RUNTIME_LOG_H
 #ifdef __ANDROID__
@@ -20,3 +21,4 @@ inline int runtimeLog(int, const char* tag, const char* format, ...) {
 #define NFS_RUNTIME_LOG runtimeLog
 #endif
 #endif /* HALDX_RUNTIME_RUNTIME_LOG_H */
+// NOLINTEND

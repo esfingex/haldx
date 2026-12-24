@@ -26,6 +26,7 @@ public:
     void unload(haldx_ctx* ctx);
 
     haldx_status tick(haldx_ctx* ctx, double dt_seconds);
+    haldx_status run_interactive(haldx_ctx* ctx, int& exit_code);
 
     [[nodiscard]] bool is_loaded() const {
         return desc_ != nullptr;
@@ -37,6 +38,7 @@ public:
 private:
     DynamicLibrary library_;
     const haldx_cartridge_desc* desc_ = nullptr;
+    int (*run_fn_)(haldx_ctx*) = nullptr;
     bool initialized_ = false;
 };
 

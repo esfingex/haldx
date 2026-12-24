@@ -63,6 +63,7 @@ haldx_status Cartridge::load(std::string_view path, haldx_ctx* ctx, std::string&
     }
 
     desc_ = desc;
+    run_fn_ = reinterpret_cast<int (*)(haldx_ctx*)>(library_.symbol(HALDX_CARTRIDGE_RUN_ENTRY));
     if (desc_->init != nullptr) {
         haldx_status status = HALDX_OK;
         try {
@@ -96,6 +97,7 @@ void Cartridge::unload(haldx_ctx* ctx) {
         }
     }
     desc_ = nullptr;
+    run_fn_ = nullptr;
     initialized_ = false;
     library_.close();
 }
@@ -106,6 +108,21 @@ haldx_status Cartridge::tick(haldx_ctx* ctx, double dt_seconds) {
     }
     try {
         return desc_->tick(desc_->user, ctx, dt_seconds);
+    } catch (...) {
+        return HALDX_ERR_CARTRIDGE_FAILED;
+    }
+}
+
+haldx_status Cartridge::run_interactive(haldx_ctx* ctx, int& exit_code) {
+    if (desc_ == nullptr) {
+        return HALDX_ERR_NO_CARTRIDGE;
+    }
+    if (run_fn_ == nullptr) {
+        return HALDX_ERR_UNSUPPORTED;
+    }
+    try {
+        exit_code = run_fn_(ctx);
+        return HALDX_OK;
     } catch (...) {
         return HALDX_ERR_CARTRIDGE_FAILED;
     }

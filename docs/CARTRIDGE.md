@@ -4,9 +4,9 @@ A cartridge is a **shared library** (`.so`/`.dll`) that plugs a game into the
 haldx console. The console knows nothing about the game; the cartridge knows
 nothing about the host platform.
 
-## Entry point
+## Entry points
 
-The only required exported symbol is:
+The required exported symbol is:
 
 ```c
 const haldx_cartridge_desc* haldx_cartridge_get_desc(void);
@@ -14,6 +14,17 @@ const haldx_cartridge_desc* haldx_cartridge_get_desc(void);
 
 The console opens the file, resolves the symbol, validates `struct_size` and
 `id`/`tick`, then calls `init` (optional) and later `tick`.
+
+A cartridge that owns a full window/event loop may also export the optional
+interactive entry point:
+
+```c
+int haldx_cartridge_run(haldx_ctx* ctx);
+```
+
+`haldx` calls it before the headless loop and returns its exit code. If the
+symbol is absent, `haldx` and `haldx-console` both drive `tick`/`present`.
+`haldx-console` always drives the headless loop.
 
 ## Descriptor
 
@@ -49,8 +60,10 @@ haldx_load_cartridge(path-or-directory)
   init(user, ctx)            optional
   -> loaded
 
+haldx_run_interactive(ctx)   optional; cartridge-driven window/event loop
+  or
 haldx_tick(ctx, dt)          one or more times
-haldx_present(ctx)           once per frame (console-driven)
+haldx_present(ctx)           once per frame (host-driven headless)
 
 haldx_unload_cartridge(ctx)
   shutdown(user, ctx)        optional
@@ -59,10 +72,10 @@ haldx_unload_cartridge(ctx)
 
 ## What goes in a cartridge
 
-- the generated C code from the lifter (`games/<id>/gen/`);
-- game-specific hooks and patches;
+- the generated C code from the lifter (`gen/`);
+- game-specific hooks, patches and the game runtime;
 - config: offsets, widescreen, input mappings, file redirections;
-- a `haldx.cartridge` manifest (planned) with metadata and asset root.
+- a `haldx.cartridge` manifest with metadata and asset root.
 
 The cartridge must **not** contain game assets in this repository. Users
 provide their own legally owned files.
@@ -76,6 +89,7 @@ A cartridge project can place a `haldx.cartridge` file at its root:
 id = example
 name = Example Game
 version = 1.0
+executable = GAME.EXE
 library = build/bin/example_cartridge.so
 assets = game_data
 ```
@@ -89,6 +103,11 @@ Fields:
   directory (or absolute). If it has no extension, the host tries the
   platform suffix (`.so` / `.dll` / `.dylib`) with and without a `lib`
   prefix.
+- `executable` (optional): filename of the game executable this project
+  supports. `haldx <path-to-executable>` matches it against
+  `HALDX_CARTRIDGE_PATH` (platform-separated project directories),
+  `HALDX_CARTRIDGE` (one project) and the current directory, and uses the
+  executable's directory as `game_root`.
 - `assets` (optional): directory with user-provided game data, relative to
   the manifest directory. It becomes `haldx_game_root(ctx)` when the context
   was created without `game_root` (`--game-root` overrides it).
@@ -96,19 +115,26 @@ Fields:
 Loading forms:
 
 ```bash
-# explicit shared library
-haldx-console --cartridge build/bin/example_cartridge.so
+# main host, explicit shared library or project directory
+haldx build/bin/example_cartridge.so
+haldx /path/to/example-cartridge
+haldx --project /path/to/example-cartridge --game-root /path/to/game
 
-# cartridge project directory (reads <dir>/haldx.cartridge)
-haldx-console --project /path/to/example-cartridge
+# game executable lookup through the manifest's executable field
+HALDX_CARTRIDGE_PATH=/path/to/example-cartridge \
+  haldx /path/to/game/GAME.EXE
 
-# manifest file directly (or any directory via --cartridge)
+# explicit headless host
+haldx-console --cartridge build/bin/example_cartridge.so --ticks 3
+haldx-console --project /path/to/example-cartridge --ticks 3
 haldx-console --cartridge /path/to/example-cartridge/haldx.cartridge
 ```
 
-`haldx_load_cartridge(ctx, path)` accepts the same path forms. The console
-never guesses a project: the caller selects it explicitly by library path,
-project directory, or manifest path.
+`haldx_load_cartridge(ctx, path)` accepts the same library, directory,
+manifest and executable path forms. A positional path given to `haldx` is the
+main entry point; the executable name decides whether the optional interactive
+entry point is attempted (`haldx`) or the headless loop is used
+(`haldx-console`).
 
 ## External cartridge repositories
 

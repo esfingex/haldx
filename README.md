@@ -12,9 +12,13 @@ without a dynamic recompiler or a general-purpose emulator.
   surprises.
 - **DXVK** as the planned Direct3D 9 → Vulkan backend; it is not rewritten.
 
-> Status: **v0.1 skeleton**. The console boots, loads a cartridge shared
-> library, runs ticks and presents frames through a null graphics backend.
-> There is no game runtime, no Win32 HLE and no DXVK integration yet.
+> Status: **v0.1 skeleton + generic platform pieces**. The console boots,
+> loads a cartridge shared library, runs ticks and presents frames through a
+> null graphics backend, and can hand control to an optional interactive
+> cartridge entry point. The generic D3D9 → DXVK Native bridge and DXVK window
+> helper are available as `haldx::d3d9` when configured with DXVK Native
+> headers. There is still no guest CPU/PE runtime or Win32 HLE in this
+> repository.
 
 ## Quick start
 
@@ -26,6 +30,11 @@ cmake --preset dev
 cmake --build --preset dev
 ctest --preset dev
 
+# Main host: interactive if the cartridge exports haldx_cartridge_run,
+# otherwise falls back to the headless tick/present loop.
+./build/dev/bin/haldx ./build/dev/bin/libdemo_cartridge.so --ticks 3
+
+# Explicit headless host.
 ./build/dev/bin/haldx-console \
   --cartridge ./build/dev/bin/libdemo_cartridge.so \
   --ticks 3
@@ -34,14 +43,40 @@ ctest --preset dev
 Para un proyecto de cartucho con manifiesto `haldx.cartridge` en su raíz:
 
 ```bash
+./build/dev/bin/haldx \
+  --project /path/to/cartridge-project \
+  --game-root /path/to/user-game-files
+
 ./build/dev/bin/haldx-console \
   --project /path/to/cartridge-project \
   --game-root /path/to/user-game-files \
   --ticks 3
 ```
 
+También se puede pasar un ejecutable de juego directamente; haldx busca un
+proyecto cuyo manifiesto declare `executable = <nombre>` usando
+`HALDX_CARTRIDGE_PATH` (varios directorios separados por `:`), `HALDX_CARTRIDGE`
+(un proyecto) y el directorio actual. La carpeta del ejecutable se usa como
+`game_root`:
+
+```bash
+HALDX_CARTRIDGE_PATH=/path/to/cartridge-project \
+  ./build/dev/bin/haldx /path/to/game/game.exe
+```
+
 `--cartridge` acepta también un directorio de proyecto o el propio archivo
-`haldx.cartridge`; `--project` es el alias explícito para directorios.
+`haldx.cartridge`; `--project` es el alias explícito para directorios. La
+diferencia entre `haldx` y `haldx-console` es solo el nombre del ejecutable:
+`haldx` intenta primero la entrada interactiva opcional y, si no existe, corre
+el mismo ciclo headless que `haldx-console`.
+
+Para compilar el puente D3D9 → DXVK genérico (`haldx::d3d9`):
+
+```bash
+cmake --preset release -DHALD_X_DXVK_INCLUDE_DIR=/path/to/dxvk-native/include/dxvk
+cmake --build --preset release
+cmake --install build/release --prefix ../haldx-install
+```
 
 On Windows the cartridge is `demo_cartridge.dll` (usually under
 `build/dev/bin/Debug/`), and the preset is `windows-x86`.
@@ -64,8 +99,14 @@ scripts/check.sh         # build + tests + lint + cargo test
 ## What exists today
 
 - `libhaldx` — C ABI console: context, cartridge loading, tick/present loop,
-  logging and metadata.
-- `haldx-console` — headless host that loads a cartridge and runs N frames.
+  optional interactive entry dispatch, logging and metadata.
+- `haldx` — main host executable: runs the cartridge's optional interactive
+  entry point or falls back to the headless loop.
+- `haldx-console` — explicit headless host that loads a cartridge and runs N
+  frames.
+- `haldx::d3d9` — optional generic D3D9 → DXVK Native bridge, DXVK window and
+  platform hooks (built when `HALD_X_DXVK_INCLUDE_DIR` points at DXVK Native
+  headers).
 - `demo_cartridge` — C++ cartridge that calls a plain C "guest" function,
   proving the C/C++ boundary and the cartridge contract.
 - `haldx::port` — reusable config loader, SDL3 key/pad remap parser,
@@ -99,16 +140,20 @@ Flujo de carga:
    contiene el C liftado, los hooks/parches propios del juego, su runtime y
    su configuración; haldx no incorpora nada de eso.
 2. El proyecto del cartucho compila ese C junto con sus hooks, su
-   configuración y su descriptor, y exporta una única entrada C:
-   `haldx_cartridge_get_desc()`.
+   configuración y su descriptor, y exporta la entrada C requerida
+   `haldx_cartridge_get_desc()` y, opcionalmente, `haldx_cartridge_run(ctx)`
+   para hosts con ventana/event loop propio.
 3. El host abre la biblioteca con `haldx_load_cartridge(path)` (o
-   `haldx-console --project <dir>` / `--cartridge <ruta> --ticks N`). Si se
-   pasa un directorio o un `haldx.cartridge`, el host resuelve el manifiesto
-   (`id`, `name`, `version`, `library`, `assets`), valida que el `id` coincida
-   con el descriptor y usa `assets` como `game_root` si no se pasó uno.
-4. El host conduce el ciclo de vida: `init(user, ctx)` opcional,
-   `haldx_tick(ctx, dt)` repetido, `haldx_present(ctx)` por frame y
-   `shutdown(user, ctx)` al descargar.
+   `haldx <ejecutable|proyecto|manifiesto|biblioteca>`,
+   `haldx --project <dir>` / `haldx-console --cartridge <ruta> --ticks N`).
+   Si se pasa un directorio, un `haldx.cartridge` o un ejecutable, el host
+   resuelve el manifiesto (`id`, `name`, `version`, `library`, `assets`,
+   `executable`), valida que el `id` coincida con el descriptor y usa
+   `assets` como `game_root` si no se pasó uno.
+4. El host conduce el ciclo de vida: `init(user, ctx)` opcional, luego
+   `haldx_run_interactive(ctx, &exit_code)` si existe la entrada interactiva,
+   o el ciclo headless `haldx_tick(ctx, dt)` repetido y `haldx_present(ctx)`
+   por frame; `shutdown(user, ctx)` al descargar.
 5. El cartucho se encarga de la memoria invitada, la pila/CPU x86 traducida,
    los hooks de juego, los archivos y las rutas de assets; el host solo aporta
    los servicios comunes de `libhaldx` (contexto, logging, diagnóstico,
@@ -135,8 +180,9 @@ cartucho:
    reglas HLE autocontenidas y con self-tests para imports con semántica
    segura; los casos dudosos quedan en `fix_plan.md` para revisión.
 4. **Ejecución**: el proyecto construye su cartucho/player; haldx lo carga
-   con `--project <dir>` (o `--cartridge <ruta>`) y aporta el ciclo de vida,
-   servicios de plataforma y diagnóstico.
+   con `<ruta>`, `--project <dir>` o `--cartridge <ruta>` y aporta el ciclo de
+   vida, servicios de plataforma y diagnóstico. `haldx <ejecutable>` resuelve
+   el proyecto por el campo `executable` del manifiesto.
 5. **Medición y mejora**: telemetría, eventos estructurados y crash summaries
    (`haldx/diag.h`) alimentan la siguiente iteración de hooks, HLE y
    rendimiento.
@@ -149,7 +195,11 @@ include/haldx/port reusable config, input remap, .amgp and PCM/audio headers
 src/core/          console implementation (C++)
 src/gfx/           renderer seam (null backend in v0.1)
 src/port/          port kit implementation + optional SDL3 audio
-apps/console/      headless console executable
+src/d3d9/          optional generic D3D9 → DXVK Native bridge
+src/platform/      optional generic Linux DXVK window / D3D9 hooks
+apps/console/      haldx + haldx-console executables
+tools/lift/        generic lift driver (normalize_exe, run_lift, haldx_lift)
+patches/pcrecomp/  generic pcrecomp patches used by the lift driver
 games/demo/        demo cartridge (C++ + C guest stub)
 crates/haldx-tools Rust host-side tooling
 docs/              architecture, ABI, cartridge, graphics, roadmap, ADRs

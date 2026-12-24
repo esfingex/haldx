@@ -1,15 +1,14 @@
-# pcrecomp patches for NFSU2 lifting
+# pcrecomp patches for generic lifting
 
 These 14 patches apply to upstream [pcrecomp](https://github.com/sp00nznet/pcrecomp)
-at commit `35548b8` (the baseline documented in `DOC/02-pipeline-lifting.md`).
-They add the MMX/SSE/SSE2 lifter, `RECOMP_STRICT_ICALL`, `RECOMP_HOOK`
-(needed for the widescreen hooks), `RECOMP_X87_WINDOW` and related fixes.
+at commit `35548b8`. They add the MMX/SSE/SSE2 lifter, `RECOMP_STRICT_ICALL`,
+`RECOMP_HOOK` (needed for game hooks), `RECOMP_X87_WINDOW` and related fixes.
 
-`scripts/lift_game.sh` applies them automatically into a local `work/`
+The lift driver (`tools/lift/haldx_lift.py`, installed under
+`share/haldx/tools/lift`) applies them automatically into a local `work/`
 checkout if your `pcrecomp` directory is a clean `35548b8` clone. If you
-already have a patched pcrecomp checkout (for example the one used to
-generate the reference lift), pass it with `--pcrecomp` / `NFSU2_PCRECOMP`
-and the script uses it as-is.
+already have a patched pcrecomp checkout, pass it with `--pcrecomp` and the
+driver uses it as-is.
 
 Manual application:
 

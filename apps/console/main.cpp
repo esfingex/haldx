@@ -154,6 +154,27 @@ int main(int argc, char** argv) {
         std::printf("game_root: %s\n", haldx_game_root(ctx));
     }
 
+    const std::string program = argv[0] != nullptr ? argv[0] : "";
+    const std::string program_name = program.substr(
+        program.find_last_of("/\\") == std::string::npos ? 0 : program.find_last_of("/\\") + 1);
+    const bool interactive = program_name == "haldx";
+    if (interactive) {
+        int exit_code = 0;
+        const haldx_status interactive_status = haldx_run_interactive(ctx, &exit_code);
+        if (interactive_status == HALDX_OK) {
+            haldx_unload_cartridge(ctx);
+            haldx_destroy(ctx);
+            return exit_code;
+        }
+        if (interactive_status != HALDX_ERR_UNSUPPORTED) {
+            std::fprintf(stderr, "haldx: interactive run failed: %s\n",
+                         haldx_status_string(interactive_status));
+            haldx_unload_cartridge(ctx);
+            haldx_destroy(ctx);
+            return 1;
+        }
+    }
+
     status = haldx_run(ctx, ticks);
     if (status != HALDX_OK) {
         std::fprintf(stderr, "haldx-console: run failed: %s\n", haldx_status_string(status));

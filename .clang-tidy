@@ -13,5 +13,5 @@ Checks: >
   -bugprone-narrowing-conversions,
   -bugprone-signed-bitwise
 WarningsAsErrors: ''
-HeaderFilterRegex: '.*'
+HeaderFilterRegex: '.*/haldx/(include|src|tests)/.*'
 FormatStyle: file

@@ -5,7 +5,7 @@
   run_lift.py catalog  <analysis.exe> <seeds.json> <catalog.json>
       Recursive descent (pcrecomp disasm32) to a catalog that keeps every
       function's BASIC BLOCK ranges, so lifting can re-decode without paying
-      for the whole discovery again (it takes ~12 minutes on SPEED2.EXE).
+      for the whole discovery again (it takes ~12 minutes on a full game executable).
 
   run_lift.py lift  <analysis.exe> <catalog.json> <outdir> [--split N] [--names names.json] [--prefix P]
       Lift every catalogued function with lift32.Lifter and write:
@@ -16,7 +16,7 @@
         lift_stats.json        counts for docs/LIFT_REPORT.md
       --prefix P names a second module's output (P + every file and table
       above, e.g. server_recomp_dispatch_table for server.dll) so it links
-      next to SPEED2.EXE's.
+      next to the main module's.
 
 Everything written here is derived from the game binary and is gitignored.
 """
@@ -110,7 +110,7 @@ def cmd_lift(exe, catalog, outdir, split=400, names_path=None, prefix="", config
     excluded = read_va_list(os.path.join(cfg, "exclude.txt"))
     # A project may keep per-build hook tables (hooks-<build>.txt); the
     # selected build comes from HALDX_LIFT_BUILD, otherwise hooks.txt.
-    build = os.environ.get("HALDX_LIFT_BUILD", os.environ.get("NFSU2_EXE_BUILD", ""))
+    build = os.environ.get("HALDX_LIFT_BUILD", "")
     hooks = read_va_list(os.path.join(cfg, f"hooks-{build}.txt" if build else "hooks.txt"))
     md = Cs(CS_ARCH_X86, CS_MODE_32)
     md.detail = True

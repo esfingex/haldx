@@ -32,6 +32,9 @@ Gate: a guest entry point reaches a deterministic stub on both targets.
 
 ## v0.3 — Graphics
 
+- Generic D3D9 → DXVK Native bridge and DXVK window helper moved into
+  `haldx::d3d9` ; per-game profile hooks are passed in by
+  the cartridge.
 - DXVK backend behind the seam (device creation, swapchain, present).
 - Windows native D3D9 backend as oracle.
 - One white/clear frame from a cartridge on Windows and Android.

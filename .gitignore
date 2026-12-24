@@ -35,3 +35,7 @@ compile_commands.json
 *.mad
 *.asf
 !third_party/README.md
+
+# Python bytecode
+__pycache__/
+*.py[cod]

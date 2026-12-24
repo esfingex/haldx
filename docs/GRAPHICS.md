@@ -44,7 +44,11 @@ it.
 4. **Log every unsupported call once**, with the guest return address, so the
    cartridge can add a targeted hook instead of guessing.
 
-## v0.1
+## Current state
 
-`src/gfx/backend.h` defines the seam. `NullGfx` accepts frames and does
-nothing. The DXVK backend lands with the Windows/Android host in a later wave.
+`src/gfx/backend.h` defines the console's presentation seam; `NullGfx` accepts
+frames and does nothing. The generic Linux D3D9 → DXVK Native bridge lives in
+`haldx::d3d9` (`src/d3d9/`, `src/platform/linux/`, headers under
+`include/haldx/player/`) and is built when `HALD_X_DXVK_INCLUDE_DIR` points at
+DXVK Native headers. Game-specific quirks stay in the cartridge and are passed
+through small profile setters or config.

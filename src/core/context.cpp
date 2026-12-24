@@ -188,6 +188,22 @@ extern "C" HALDX_API haldx_status haldx_run(haldx_ctx* ctx, uint64_t max_ticks) 
     return HALDX_OK;
 }
 
+extern "C" HALDX_API haldx_status haldx_run_interactive(haldx_ctx* ctx, int* exit_code) {
+    auto* context = haldx::to_context(ctx);
+    if (context == nullptr) {
+        return HALDX_ERR_INVALID_ARGUMENT;
+    }
+    if (context->cartridge == nullptr) {
+        return HALDX_ERR_NO_CARTRIDGE;
+    }
+    int code = 0;
+    const haldx_status status = context->cartridge->run_interactive(ctx, code);
+    if (status == HALDX_OK && exit_code != nullptr) {
+        *exit_code = code;
+    }
+    return status;
+}
+
 extern "C" HALDX_API void haldx_log(haldx_ctx* ctx, haldx_log_level level, const char* message) {
     auto* context = haldx::to_context(ctx);
     if (context == nullptr || message == nullptr) {
