@@ -3,7 +3,7 @@
 // NOLINTBEGIN
 extern "C" void nfs_simd_stream_copy(uint8_t* dst, const uint8_t* src, size_t bytes);
 
-struct ResourceLock {void* native;uint32_t guest,size,pitch,rowBytes,rows,flags;CompressedView compressed{};RECT rectangle{};uint32_t nativePitch{};};
+struct ResourceLock {void* native;uint32_t guest,size,pitch,rowBytes,rows,flags;CompressedView compressed{};RECT rectangle{};uint32_t nativePitch{};uint32_t width{},height{},format{},level{};bool fullSurface{};};
 std::map<uint64_t,ResourceLock> resourceLocks;
 uint64_t lockKey(uint32_t object,uint32_t subresource){return (uint64_t(object)<<32)|subresource;}
 uint32_t rowBytes(D3DFORMAT format,uint32_t width){
@@ -39,7 +39,7 @@ HRESULT lockPixels(uint32_t address,uint32_t subresource,const D3DSURFACE_DESC& 
         uint32_t pitch=texture.pitch(view.level),rows=(region.bottom-region.top+3)/4,bytes=((region.right-region.left+3)/4)*texture.blockBytes();
         uint32_t temporary=allocateGuest(pitch*rows),offset=(region.top/4)*pitch+(region.left/4)*texture.blockBytes();auto& raw=texture.bytes(view.face,view.level);
         if(!(flags&D3DLOCK_DISCARD))for(uint32_t row=0;row<rows;++row)std::memcpy(static_cast<uint8_t*>(pointer(temporary))+row*pitch,raw.data()+offset+row*pitch,bytes);
-        resourceLocks.emplace(lockKey(address,subresource),ResourceLock{native.pBits,temporary,pitch*rows,pitch,bytes,rows,flags,view,region,static_cast<uint32_t>(native.Pitch)});
+        resourceLocks.emplace(lockKey(address,subresource),ResourceLock{native.pBits,temporary,pitch*rows,pitch,bytes,rows,flags,view,region,static_cast<uint32_t>(native.Pitch),fullWidth,fullHeight,texture.format,view.level,rect==nullptr});
         write(output,pitch);write(output+4,temporary);return D3D_OK;
     }
     uint32_t rows=blockCompressed(desc.Format)?(height+3)/4:height,bytes=rowBytes(desc.Format,width);
@@ -47,8 +47,31 @@ HRESULT lockPixels(uint32_t address,uint32_t subresource,const D3DSURFACE_DESC& 
     uint64_t size=uint64_t(native.Pitch)*rows;if(size>0x7fffffff)throw std::runtime_error("D3D9 lock allocation too large");
     uint32_t temporary=allocateGuest(size);
     if(!(flags&D3DLOCK_DISCARD))for(uint32_t row=0;row<rows;++row)std::memcpy(static_cast<uint8_t*>(pointer(temporary))+row*native.Pitch,static_cast<const uint8_t*>(native.pBits)+row*native.Pitch,bytes);
-    resourceLocks.emplace(lockKey(address,subresource),ResourceLock{native.pBits,temporary,static_cast<uint32_t>(size),static_cast<uint32_t>(native.Pitch),bytes,rows,flags});
+    resourceLocks.emplace(lockKey(address,subresource),ResourceLock{native.pBits,temporary,static_cast<uint32_t>(size),static_cast<uint32_t>(native.Pitch),bytes,rows,flags,{},RECT{},static_cast<uint32_t>(native.Pitch),desc.Width,desc.Height,desc.Format,subresource,rect==nullptr});
     write(output,native.Pitch);write(output+4,temporary);return D3D_OK;
+}
+void tryTextureOverride(uint32_t address,ResourceLock& data){
+    if(!s_textureOverride||!s_primaryDevice||!data.fullSurface||data.level!=0||(data.flags&D3DLOCK_READONLY))return;
+    auto found=objects.find(address);
+    if(found==objects.end()||found->second.kind!=Kind::Texture||found->second.replacement||!data.width||!data.height)return;
+    const uint8_t* pixels=data.compressed.texture?static_cast<const uint8_t*>(pointer(data.guest)):static_cast<const uint8_t*>(data.native);
+    if(!pixels)return;
+    HaldxD3D9TextureUpload upload{};
+    upload.width=data.width;upload.height=data.height;upload.levels=1;upload.format=data.format;
+    upload.pixels=pixels;upload.pitch=data.pitch;upload.size=size_t(data.rows)*data.pitch;
+    HaldxD3D9TextureReplacement replacement{};
+    if(!s_textureOverride(s_textureOverrideUser,&upload,&replacement)||!replacement.pixels||!replacement.width||!replacement.height||replacement.pitch<replacement.width*4)return;
+    IDirect3DTexture9* texture=nullptr;
+    if(FAILED(s_primaryDevice->CreateTexture(replacement.width,replacement.height,1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&texture,nullptr))||!texture)return;
+    D3DLOCKED_RECT locked{};
+    if(FAILED(texture->LockRect(0,&locked,nullptr,0))){
+        texture->Release();return;
+    }
+    for(uint32_t y=0;y<replacement.height;++y)
+        std::memcpy(static_cast<uint8_t*>(locked.pBits)+size_t(y)*locked.Pitch,replacement.pixels+size_t(y)*replacement.pitch,size_t(replacement.width)*4);
+    texture->UnlockRect(0);
+    found->second.replacement=texture;
+    s_textureReplacements.fetch_add(1,std::memory_order_relaxed);
 }
 void copyLockBack(uint32_t address,uint32_t subresource){
     auto lock=resourceLocks.find(lockKey(address,subresource));if(lock==resourceLocks.end())throw std::runtime_error("D3D9 unlock without guest lock");
@@ -79,6 +102,7 @@ void copyLockBack(uint32_t address,uint32_t subresource){
         }
         if (s_progressCallback) s_progressCallback();
     }
+    tryTextureOverride(address,data);
 }
 void releaseLock(uint32_t address,uint32_t subresource){auto lock=resourceLocks.find(lockKey(address,subresource));if(lock!=resourceLocks.end()){freeGuest(lock->second.guest);resourceLocks.erase(lock);}}
 HRESULT lockTexture(uint32_t address,uint32_t level,uint32_t output,const RECT* rect,uint32_t flags){

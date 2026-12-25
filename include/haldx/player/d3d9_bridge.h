@@ -2,8 +2,31 @@
 // clang-format off
 // NOLINTBEGIN
 #pragma once
+#include <cstddef>
 #include <cstdint>
 struct ANativeWindow;
+// Optional generic texture-mod hook. The cartridge receives the raw level-0
+// surface when it is unlocked and may return a BGRA8 replacement (D3D9
+// A8R8G8B8). The bridge creates/caches the replacement texture and substitutes
+// it on SetTexture; the game's own texture object and descriptors stay intact.
+struct HaldxD3D9TextureUpload {
+    uint32_t width;
+    uint32_t height;
+    uint32_t levels;
+    uint32_t format;
+    const uint8_t* pixels;
+    uint32_t pitch;
+    size_t size;
+};
+struct HaldxD3D9TextureReplacement {
+    uint32_t width;
+    uint32_t height;
+    const uint8_t* pixels;
+    uint32_t pitch;
+};
+typedef int (*HaldxD3D9TextureOverrideFn)(void* user, const HaldxD3D9TextureUpload* upload,
+                                          HaldxD3D9TextureReplacement* replacement);
+void setD3D9TextureOverride(void* user, HaldxD3D9TextureOverrideFn callback);
 void configureD3D9Bridge(void* guestBase,uint32_t (*allocator)(uint32_t),void (*deallocator)(uint32_t));
 // Optional cooperative guest-progress callback invoked during long lock/decode work.
 void setD3D9ProgressCallback(void (*callback)());

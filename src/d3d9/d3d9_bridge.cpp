@@ -85,8 +85,13 @@ struct Object {
     uint32_t parent = 0;
     uint32_t children = 0;
     bool losable = false;
+    IDirect3DBaseTexture9* replacement = nullptr;
 };
 std::unordered_map<uint32_t, Object> objects;
+void* s_textureOverrideUser = nullptr;
+HaldxD3D9TextureOverrideFn s_textureOverride = nullptr;
+IDirect3DDevice9* s_primaryDevice = nullptr;
+std::atomic<uint64_t> s_textureReplacements{0};
 // Multi-slot MRU cache to avoid hash table lookups when alternating between
 // device, active textures, vertex buffers, and index buffers (~40k calls/frame).
 struct FastObjCache {
@@ -463,6 +468,11 @@ void retireGuestObject(uint32_t address) {
         s_filter_retire();
     uint32_t table;
     std::memcpy(&table, pointer(address), 4);
+    if (found->second.replacement) {
+        found->second.replacement->Release();
+        found->second.replacement = nullptr;
+        s_textureReplacements.fetch_sub(1, std::memory_order_relaxed);
+    }
     freeGuest(table);
     freeGuest(address);
     addresses.erase(found->second.native);
@@ -622,6 +632,10 @@ void setD3D9RetainedDepthDescriptor(uint32_t outputAddress) {
     g_retainedDepthOutputAddress = outputAddress;
 }
 void* resolveGraphicsCacheSymbol(const char* name);
+void setD3D9TextureOverride(void* user, HaldxD3D9TextureOverrideFn callback) {
+    s_textureOverrideUser = user;
+    s_textureOverride = callback;
+}
 void setD3D9Compatibility(bool cpuTextures, unsigned backBuffers) {
     forceCpuTextures = cpuTextures;
     configuredBackBuffers = backBuffers < 1 ? 1u : backBuffers > 3 ? 3u : backBuffers;
@@ -696,6 +710,10 @@ void shutdownD3D9Bridge() {
     }
     clearObjectCache();
     for (auto it = objects.begin(); it != objects.end();) {
+        if (it->second.replacement) {
+            it->second.replacement->Release();
+            it->second.replacement = nullptr;
+        }
         uint32_t table;
         std::memcpy(&table, pointer(it->first), 4);
         freeGuest(table);
@@ -703,6 +721,8 @@ void shutdownD3D9Bridge() {
         addresses.erase(it->second.native);
         it = objects.erase(it);
     }
+    s_textureReplacements.store(0, std::memory_order_relaxed);
+    s_primaryDevice = nullptr;
     addresses.clear();
     surfaceRequested = false;
     surfaceAvailable = false;
@@ -1145,6 +1165,7 @@ uint32_t dispatchGuestD3D9(uint32_t token, const uint32_t* args, uint32_t* argum
                     "). Use \"Check driver\" in the launcher to see what is missing.");
             s_backBufferWidth = parameters.BackBufferWidth;
             s_backBufferHeight = parameters.BackBufferHeight;
+            s_primaryDevice = device;
             write(args[6], wrap(device, Kind::Device));
             return status;
         }

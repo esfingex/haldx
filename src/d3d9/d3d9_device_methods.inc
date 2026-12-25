@@ -281,7 +281,11 @@ case 65:{*argumentCount=3;
         static auto s_gles_tex = reinterpret_cast<int(*)(uint32_t,uint32_t)>(resolveGraphicsCacheSymbol("nfs_native_gles_set_texture"));
         if(s_gles_tex && s_gles_tex(static_cast<DWORD>(args[1]), args[2]) == 0) return D3D_OK;
     }
-    HRESULT status=device->SetTexture(static_cast<DWORD>(args[1]),nativeObject<IDirect3DBaseTexture9>(args[2]));
+    IDirect3DBaseTexture9* nativeTexture = nativeObject<IDirect3DBaseTexture9>(args[2]);
+    Object* boundEntry = args[2] ? findObject(args[2]) : nullptr;
+    if (boundEntry && boundEntry->kind == Kind::Texture && boundEntry->replacement)
+        nativeTexture = boundEntry->replacement;
+    HRESULT status=device->SetTexture(static_cast<DWORD>(args[1]),nativeTexture);
     static std::set<uint32_t> bound;
     if(args[2]&&!nativeObject<IDirect3DBaseTexture9>(args[2]))NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"haldx","D3D9 SetTexture unresolved address=%08x stage=%u",args[2],uint32_t(args[1]));
     if(args[2]&&bound.insert(args[2]).second){
