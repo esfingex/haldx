@@ -24,24 +24,23 @@ Gate: `ctest`, `cargo test`, format check, build on Linux and Windows x86.
 - Android platform backend (dlopen, AAudio, ANativeWindow) — compile-only first.
 - Port kit: generic config loader, SDL3 key/pad remap parser, AntiMicroX
   `.amgp` reader, PCM mixer and SDL3 audio output (`haldx::port`). Landed
-  early; runtime-header ownership is now shared from `haldx/runtime/` and
-  `haldx/port/dik.h` .
+  early; runtime headers are shared from `haldx/runtime/` and the DIK table
+  lives in `haldx/port/dik.h`.
 - Cartridge manifest (`haldx.cartridge`), project-directory loading and
-  asset root .
+  asset root.
 - Generic SDL3 host kit (`haldx::sdl3_host`) with window/event loop, D3D9
   host-window binding, remap, AntiMicroX profiles, screenshots and scripted
-  keys .
+  keys.
 - Standard `GameProfile` seam (`haldx/runtime/game_profile.h`) and generic HLE
-  modules for Win32 core/GDI/TAPI/comm/compat/window/threads/audio/files
-  ; cartridge supplies game facts and policy hooks.
+  modules for Win32 core/GDI/TAPI/comm/compat/window/threads/audio/files;
+  cartridges supply game facts and policy hooks.
 
 Gate: a guest entry point reaches a deterministic stub on both targets.
 
 ## v0.3 — Graphics
 
-- Generic D3D9 → DXVK Native bridge and DXVK window helper moved into
-  `haldx::d3d9` ; per-game profile hooks are passed in by
-  the cartridge.
+- Generic D3D9 → DXVK Native bridge and DXVK window helper in
+  `haldx::d3d9`; per-game profile hooks are passed in by the cartridge.
 - DXVK backend behind the seam (device creation, swapchain, present).
 - Windows native D3D9 backend as oracle.
 - One white/clear frame from a cartridge on Windows and Android.
