@@ -18,11 +18,17 @@ struct HaldxD3D9TextureUpload {
     uint32_t pitch;
     size_t size;
 };
+struct HaldxD3D9TextureLevel {
+    const uint8_t* pixels;
+    uint32_t pitch;
+    uint32_t size;
+};
 struct HaldxD3D9TextureReplacement {
     uint32_t width;
     uint32_t height;
-    const uint8_t* pixels;
-    uint32_t pitch;
+    uint32_t format; // 0/21 = A8R8G8B8 BGRA8, or D3DFMT_DXT1/3/5
+    uint32_t level_count;
+    const HaldxD3D9TextureLevel* levels;
 };
 typedef int (*HaldxD3D9TextureOverrideFn)(void* user, const HaldxD3D9TextureUpload* upload,
                                           HaldxD3D9TextureReplacement* replacement);

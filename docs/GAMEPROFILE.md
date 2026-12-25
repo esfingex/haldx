@@ -26,7 +26,7 @@ clamps y hooks en lugar de tenerlos fijos.
 | Datos del invitado | `guest_root`, `guest_root_lower`, `guest_executable`, `executable_name`, `executable_name_lower`, `command_line`, `guest_environment_path` | rutas y nombres Windows devueltos por archivos/kernel |
 | Datos del host | `host_game_root`, `persisted_registry_file` | carpeta del juego del usuario y nombre del registro persistido |
 | PE/módulos | `image_base`, `image_size`, `entry_rva`, `pointer_xor`, `modules` | validación de la imagen principal, encoding de punteros y DLLs liftadas |
-| Hooks de política | `map_guest_path`, `is_disc_check_switch`, `is_expected_missing_path`, `skip_file`, `observe_file_read`, `clamp_registry_write`, `persist_registry`, `apply_extra_options`, `tune_worker_thread` | aliases, probes, clamps, persistencia y tuning de hilos |
+| Hooks de política | `map_guest_path`, `resolve_host_path`, `is_disc_check_switch`, `is_expected_missing_path`, `skip_file`, `observe_file_read`, `clamp_registry_write`, `persist_registry`, `apply_extra_options`, `tune_worker_thread` | aliases, overlays de mods, probes, clamps, persistencia y tuning de hilos |
 
 ## Ejemplo
 

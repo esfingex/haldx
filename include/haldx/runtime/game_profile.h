@@ -49,6 +49,8 @@ struct GameProfile {
     // Optional policy hooks. nullptr means the generic default applies.
     bool (*map_guest_path)(void* user, const std::string& normalized_guest,
                            std::string& mapped) = nullptr;
+    bool (*resolve_host_path)(void* user, const std::string& relative_lower,
+                              std::string& host_path) = nullptr;
     bool (*is_disc_check_switch)(void* user, const std::string& host_path) = nullptr;
     bool (*is_expected_missing_path)(void* user, const std::string& relative_lower) = nullptr;
     bool (*skip_file)(void* user, const std::string& requested_lower) = nullptr;

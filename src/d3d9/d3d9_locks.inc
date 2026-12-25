@@ -60,43 +60,71 @@ void tryTextureOverride(uint32_t address,ResourceLock& data){
     upload.width=data.width;upload.height=data.height;upload.levels=1;upload.format=data.format;
     upload.pixels=pixels;upload.pitch=data.pitch;upload.size=size_t(data.rows)*data.pitch;
     HaldxD3D9TextureReplacement replacement{};
-    if(!s_textureOverride(s_textureOverrideUser,&upload,&replacement)||!replacement.pixels||!replacement.width||!replacement.height||replacement.pitch<replacement.width*4)return;
+    if(!s_textureOverride(s_textureOverrideUser,&upload,&replacement))return;
+    const uint32_t format=replacement.format?replacement.format:21u;
+    if(!replacement.width||!replacement.height||!replacement.levels||!replacement.level_count)return;
+    const HaldxD3D9TextureLevel& base=replacement.levels[0];
+    if(!base.pixels)return;
     auto pow2=[](uint32_t v){return v&&!(v&(v-1u));};
-    uint32_t levels=1;
-    if(pow2(replacement.width)&&pow2(replacement.height)){
+    const bool compressed=format==0x31545844u||format==0x33545844u||format==0x35545844u;
+    uint32_t levels=replacement.level_count;
+    const bool generateMips=format==21u&&replacement.level_count==1;
+    if(generateMips&&pow2(replacement.width)&&pow2(replacement.height)){
+        levels=1;
         uint32_t largest=std::max(replacement.width,replacement.height);
         while(largest>1u){largest>>=1; ++levels;}
     }
     IDirect3DTexture9* texture=nullptr;
-    if(FAILED(s_primaryDevice->CreateTexture(replacement.width,replacement.height,levels,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&texture,nullptr))||!texture)return;
-    std::vector<uint8_t> current(size_t(replacement.width)*replacement.height*4u);
-    for(uint32_t y=0;y<replacement.height;++y)
-        std::memcpy(current.data()+size_t(y)*replacement.width*4u,replacement.pixels+size_t(y)*replacement.pitch,size_t(replacement.width)*4u);
-    uint32_t width=replacement.width,height=replacement.height;
-    for(uint32_t level=0;level<levels;++level){
-        if(level){
-            const uint32_t nextW=std::max(1u,width/2u),nextH=std::max(1u,height/2u);
-            std::vector<uint8_t> next(size_t(nextW)*nextH*4u);
-            for(uint32_t y=0;y<nextH;++y)for(uint32_t x=0;x<nextW;++x){
-                const uint32_t x0=std::min(2u*x,width-1u),x1=std::min(2u*x+1u,width-1u);
-                const uint32_t y0=std::min(2u*y,height-1u),y1=std::min(2u*y+1u,height-1u);
-                for(uint32_t c=0;c<4u;++c){
-                    const uint32_t sum=uint32_t(current[(size_t(y0)*width+x0)*4u+c])+
-                                       current[(size_t(y0)*width+x1)*4u+c]+
-                                       current[(size_t(y1)*width+x0)*4u+c]+
-                                       current[(size_t(y1)*width+x1)*4u+c];
-                    next[(size_t(y)*nextW+x)*4u+c]=static_cast<uint8_t>((sum+2u)/4u);
+    if(FAILED(s_primaryDevice->CreateTexture(replacement.width,replacement.height,levels,0,static_cast<D3DFORMAT>(format),D3DPOOL_MANAGED,&texture,nullptr))||!texture)return;
+    if(generateMips){
+        if(base.pitch<replacement.width*4u){texture->Release();return;}
+        std::vector<uint8_t> current(size_t(replacement.width)*replacement.height*4u);
+        for(uint32_t y=0;y<replacement.height;++y)
+            std::memcpy(current.data()+size_t(y)*replacement.width*4u,base.pixels+size_t(y)*base.pitch,size_t(replacement.width)*4u);
+        uint32_t width=replacement.width,height=replacement.height;
+        for(uint32_t level=0;level<levels;++level){
+            if(level){
+                const uint32_t nextW=std::max(1u,width/2u),nextH=std::max(1u,height/2u);
+                std::vector<uint8_t> next(size_t(nextW)*nextH*4u);
+                for(uint32_t y=0;y<nextH;++y)for(uint32_t x=0;x<nextW;++x){
+                    const uint32_t x0=std::min(2u*x,width-1u),x1=std::min(2u*x+1u,width-1u);
+                    const uint32_t y0=std::min(2u*y,height-1u),y1=std::min(2u*y+1u,height-1u);
+                    for(uint32_t c=0;c<4u;++c){
+                        const uint32_t sum=uint32_t(current[(size_t(y0)*width+x0)*4u+c])+
+                                           current[(size_t(y0)*width+x1)*4u+c]+
+                                           current[(size_t(y1)*width+x0)*4u+c]+
+                                           current[(size_t(y1)*width+x1)*4u+c];
+                        next[(size_t(y)*nextW+x)*4u+c]=static_cast<uint8_t>((sum+2u)/4u);
+                    }
                 }
+                current.swap(next);width=nextW;height=nextH;
             }
-            current.swap(next);width=nextW;height=nextH;
+            D3DLOCKED_RECT locked{};
+            if(FAILED(texture->LockRect(level,&locked,nullptr,0))){
+                texture->Release();return;
+            }
+            for(uint32_t y=0;y<height;++y)
+                std::memcpy(static_cast<uint8_t*>(locked.pBits)+size_t(y)*locked.Pitch,current.data()+size_t(y)*width*4u,size_t(width)*4u);
+            texture->UnlockRect(level);
         }
-        D3DLOCKED_RECT locked{};
-        if(FAILED(texture->LockRect(level,&locked,nullptr,0))){
-            texture->Release();return;
+    }else{
+        const uint32_t blockBytes=format==0x31545844u?8u:16u;
+        for(uint32_t level=0;level<levels;++level){
+            const uint32_t lw=std::max(1u,replacement.width>>level);
+            const uint32_t lh=std::max(1u,replacement.height>>level);
+            const uint32_t rows=compressed?(lh+3u)/4u:lh;
+            const uint32_t rowBytes=compressed?((lw+3u)/4u)*blockBytes:lw*4u;
+            const HaldxD3D9TextureLevel& src=replacement.levels[level];
+            if(!src.pixels||(src.pitch&&src.pitch<rowBytes)){texture->Release();return;}
+            const uint32_t sourcePitch=src.pitch?src.pitch:rowBytes;
+            D3DLOCKED_RECT locked{};
+            if(FAILED(texture->LockRect(level,&locked,nullptr,0))){
+                texture->Release();return;
+            }
+            for(uint32_t y=0;y<rows;++y)
+                std::memcpy(static_cast<uint8_t*>(locked.pBits)+size_t(y)*locked.Pitch,src.pixels+size_t(y)*sourcePitch,rowBytes);
+            texture->UnlockRect(level);
         }
-        for(uint32_t y=0;y<height;++y)
-            std::memcpy(static_cast<uint8_t*>(locked.pBits)+size_t(y)*locked.Pitch,current.data()+size_t(y)*width*4u,size_t(width)*4u);
-        texture->UnlockRect(level);
     }
     found->second.replacement=texture;
     s_textureReplacements.fetch_add(1,std::memory_order_relaxed);

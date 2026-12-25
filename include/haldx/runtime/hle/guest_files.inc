@@ -46,6 +46,17 @@ std::filesystem::path gamePath(std::string guest){
     std::string mapped;
     if(profile.map_guest_path&&profile.map_guest_path(profile.user,normalized,mapped))guest=mapped;
     auto relative=std::filesystem::path(guest).lexically_normal();for(const auto& part:relative)if(part=="..")throw GuestStop("Guest path leaves the game root: "+guest);
+    if(profile.resolve_host_path){
+        std::string relativeLower=relative.generic_string();
+        std::replace(relativeLower.begin(),relativeLower.end(),'\\','/');
+        relativeLower=lower(relativeLower);
+        std::string overridePath;
+        if(profile.resolve_host_path(profile.user,relativeLower,overridePath)){
+            std::filesystem::path result(overridePath);
+            if(s_insert)s_insert(originalGuest.c_str(),result.string().c_str());
+            return result;
+        }
+    }
     auto result=std::filesystem::path(haldx::runtime::gameProfile().host_game_root);
     for(const auto& part:relative){if(part==".")continue;std::error_code error;bool found=false;
         for(auto& entry:std::filesystem::directory_iterator(result,error))if(lower(entry.path().filename().string())==lower(part.string())){result=entry.path();found=true;break;}
