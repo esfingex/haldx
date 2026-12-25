@@ -33,6 +33,15 @@ struct HaldxD3D9TextureReplacement {
 typedef int (*HaldxD3D9TextureOverrideFn)(void* user, const HaldxD3D9TextureUpload* upload,
                                           HaldxD3D9TextureReplacement* replacement);
 void setD3D9TextureOverride(void* user, HaldxD3D9TextureOverrideFn callback);
+// Generic fullscreen post-process pass applied before Present. nullptr disables it.
+struct HaldxD3D9PostFxSettings {
+    uint32_t struct_size;
+    float contrast;    // 1.0 = unchanged
+    float saturation;  // 1.0 = unchanged
+    float sharpen;     // 0.0 = unchanged
+    float brightness;  // 0.0 = unchanged
+};
+void setD3D9PostFx(const HaldxD3D9PostFxSettings* settings);
 void configureD3D9Bridge(void* guestBase,uint32_t (*allocator)(uint32_t),void (*deallocator)(uint32_t));
 // Optional cooperative guest-progress callback invoked during long lock/decode work.
 void setD3D9ProgressCallback(void (*callback)());

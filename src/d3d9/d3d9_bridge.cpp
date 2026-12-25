@@ -628,6 +628,187 @@ void describeOriginal(uint32_t address, D3DSURFACE_DESC* desc) {
         desc->Format = static_cast<D3DFORMAT>(view.texture->format);
 }
 } // namespace
+
+#include "postfx_shader.inc"
+
+namespace {
+struct PostFxRuntime {
+    bool enabled = false;
+    float contrast = 1.0f;
+    float saturation = 1.0f;
+    float sharpen = 0.0f;
+    float brightness = 0.0f;
+    IDirect3DDevice9* device = nullptr;
+    IDirect3DPixelShader9* shader = nullptr;
+    IDirect3DTexture9* sceneTexture = nullptr;
+    IDirect3DSurface9* sceneSurface = nullptr;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    D3DFORMAT format = D3DFMT_UNKNOWN;
+};
+PostFxRuntime s_postfx;
+
+void releasePostFxScene() {
+    if (s_postfx.sceneSurface) {
+        s_postfx.sceneSurface->Release();
+        s_postfx.sceneSurface = nullptr;
+    }
+    if (s_postfx.sceneTexture) {
+        s_postfx.sceneTexture->Release();
+        s_postfx.sceneTexture = nullptr;
+    }
+    s_postfx.width = 0;
+    s_postfx.height = 0;
+    s_postfx.format = D3DFMT_UNKNOWN;
+}
+
+void resetPostFxResources() {
+    releasePostFxScene();
+    if (s_postfx.shader) {
+        s_postfx.shader->Release();
+        s_postfx.shader = nullptr;
+    }
+    s_postfx.device = nullptr;
+}
+
+void configurePostFx(const HaldxD3D9PostFxSettings* settings) {
+    if (!settings) {
+        s_postfx.enabled = false;
+        resetPostFxResources();
+        return;
+    }
+    auto clamp = [](float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); };
+    s_postfx.contrast = clamp(settings->contrast, 0.25f, 2.5f);
+    s_postfx.saturation = clamp(settings->saturation, 0.0f, 2.5f);
+    s_postfx.sharpen = clamp(settings->sharpen, 0.0f, 2.5f);
+    s_postfx.brightness = clamp(settings->brightness, -0.5f, 0.5f);
+    s_postfx.enabled = true;
+}
+
+void runD3D9PostProcess(IDirect3DDevice9* device) {
+    if (!s_postfx.enabled || !device)
+        return;
+    IDirect3DSurface9* backbuffer = nullptr;
+    if (FAILED(device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &backbuffer)) || !backbuffer)
+        return;
+    D3DSURFACE_DESC desc{};
+    if (FAILED(backbuffer->GetDesc(&desc)) || !desc.Width || !desc.Height) {
+        backbuffer->Release();
+        return;
+    }
+    if (s_postfx.device != device || !s_postfx.shader) {
+        resetPostFxResources();
+        s_postfx.device = device;
+        if (FAILED(device->CreatePixelShader(reinterpret_cast<const DWORD*>(kPostFxPixelShader),
+                                             &s_postfx.shader)) ||
+            !s_postfx.shader) {
+            NFS_RUNTIME_LOG(ANDROID_LOG_WARN, "haldx", "D3D9 postfx shader creation failed");
+            backbuffer->Release();
+            return;
+        }
+    }
+    if (!s_postfx.sceneTexture || s_postfx.width != desc.Width || s_postfx.height != desc.Height ||
+        s_postfx.format != desc.Format) {
+        releasePostFxScene();
+        if (FAILED(device->CreateTexture(desc.Width, desc.Height, 1, D3DUSAGE_RENDERTARGET,
+                                         desc.Format, D3DPOOL_DEFAULT, &s_postfx.sceneTexture,
+                                         nullptr)) ||
+            !s_postfx.sceneTexture ||
+            FAILED(s_postfx.sceneTexture->GetSurfaceLevel(0, &s_postfx.sceneSurface)) ||
+            !s_postfx.sceneSurface) {
+            releasePostFxScene();
+            NFS_RUNTIME_LOG(ANDROID_LOG_WARN, "haldx",
+                            "D3D9 postfx scene texture failed (%ux%u format=%u)", desc.Width,
+                            desc.Height, unsigned(desc.Format));
+            backbuffer->Release();
+            return;
+        }
+        s_postfx.width = desc.Width;
+        s_postfx.height = desc.Height;
+        s_postfx.format = desc.Format;
+    }
+    if (FAILED(device->StretchRect(backbuffer, nullptr, s_postfx.sceneSurface, nullptr,
+                                   D3DTEXF_NONE))) {
+        backbuffer->Release();
+        return;
+    }
+
+    IDirect3DStateBlock9* stateBlock = nullptr;
+    if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &stateBlock)) || !stateBlock ||
+        FAILED(stateBlock->Capture())) {
+        if (stateBlock)
+            stateBlock->Release();
+        backbuffer->Release();
+        return;
+    }
+    IDirect3DSurface9* oldRenderTarget = nullptr;
+    IDirect3DSurface9* oldDepthStencil = nullptr;
+    device->GetRenderTarget(0, &oldRenderTarget);
+    device->GetDepthStencilSurface(&oldDepthStencil);
+
+    D3DVIEWPORT9 viewport{0, 0, desc.Width, desc.Height, 0.0f, 1.0f};
+    device->SetRenderTarget(0, backbuffer);
+    device->SetDepthStencilSurface(nullptr);
+    device->SetViewport(&viewport);
+    device->SetRenderState(D3DRS_ZENABLE, FALSE);
+    device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+    device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+    device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+    device->SetRenderState(D3DRS_STENCILENABLE, FALSE);
+    device->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
+    device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    device->SetRenderState(D3DRS_LIGHTING, FALSE);
+    device->SetRenderState(D3DRS_FOGENABLE, FALSE);
+    device->SetRenderState(D3DRS_COLORWRITEENABLE, 0x0000000Fu);
+    device->SetRenderState(D3DRS_MULTISAMPLEANTIALIAS, FALSE);
+    device->SetTexture(0, s_postfx.sceneTexture);
+    device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+    device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+    device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    device->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+    device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+    device->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+    device->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+    device->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    device->SetVertexShader(nullptr);
+    device->SetPixelShader(s_postfx.shader);
+    device->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
+    device->SetStreamSource(0, nullptr, 0, 0);
+    device->SetIndices(nullptr);
+    float texel[4] = {1.0f / static_cast<float>(desc.Width), 1.0f / static_cast<float>(desc.Height),
+                      0.0f, 0.0f};
+    float params[4] = {s_postfx.contrast, s_postfx.saturation, s_postfx.sharpen,
+                       s_postfx.brightness};
+    device->SetPixelShaderConstantF(0, texel, 1);
+    device->SetPixelShaderConstantF(1, params, 1);
+    struct PostFxVertex {
+        float x, y, z, rhw, u, v;
+    };
+    const float w = static_cast<float>(desc.Width);
+    const float h = static_cast<float>(desc.Height);
+    const PostFxVertex quad[4] = {{0.0f, 0.0f, 0.5f, 1.0f, 0.0f, 0.0f},
+                                  {w, 0.0f, 0.5f, 1.0f, 1.0f, 0.0f},
+                                  {0.0f, h, 0.5f, 1.0f, 0.0f, 1.0f},
+                                  {w, h, 0.5f, 1.0f, 1.0f, 1.0f}};
+    if (SUCCEEDED(device->BeginScene())) {
+        device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostFxVertex));
+        device->EndScene();
+    }
+    if (stateBlock) {
+        stateBlock->Apply();
+        stateBlock->Release();
+    }
+    device->SetRenderTarget(0, oldRenderTarget);
+    device->SetDepthStencilSurface(oldDepthStencil);
+    if (oldRenderTarget)
+        oldRenderTarget->Release();
+    if (oldDepthStencil)
+        oldDepthStencil->Release();
+    backbuffer->Release();
+}
+} // namespace
+
 void setD3D9RetainedDepthDescriptor(uint32_t outputAddress) {
     g_retainedDepthOutputAddress = outputAddress;
 }
@@ -635,6 +816,9 @@ void* resolveGraphicsCacheSymbol(const char* name);
 void setD3D9TextureOverride(void* user, HaldxD3D9TextureOverrideFn callback) {
     s_textureOverrideUser = user;
     s_textureOverride = callback;
+}
+void setD3D9PostFx(const HaldxD3D9PostFxSettings* settings) {
+    configurePostFx(settings);
 }
 void setD3D9Compatibility(bool cpuTextures, unsigned backBuffers) {
     forceCpuTextures = cpuTextures;
@@ -670,6 +854,7 @@ void configureD3D9Bridge(void* base, uint32_t (*allocator)(uint32_t),
     haldxD3D9PlatformConfigureBackend();
 }
 void shutdownD3D9Bridge() {
+    resetPostFxResources();
     for (auto& lock : resourceLocks)
         freeGuest(lock.second.guest);
     resourceLocks.clear();
@@ -946,6 +1131,7 @@ uint32_t dispatchGuestD3D9(uint32_t token, const uint32_t* args, uint32_t* argum
                 return D3D_OK;
             }
         }
+        runD3D9PostProcess(kind == 2 ? static_cast<IDirect3DDevice9*>(object) : s_primaryDevice);
         return kind == 2 ? static_cast<IDirect3DDevice9*>(object)->Present(source, destination,
                                                                            window, dirty)
                          : static_cast<IDirect3DSwapChain9*>(object)->Present(
@@ -1209,6 +1395,7 @@ uint32_t dispatchGuestD3D9(uint32_t token, const uint32_t* args, uint32_t* argum
                 reinterpret_cast<void (*)()>(dlsym(RTLD_DEFAULT, "nfs_rain_splatter_reset"));
             if (s_rs_reset)
                 s_rs_reset();
+            resetPostFxResources();
             status = device->Reset(&p);
             bool resetApplied = SUCCEEDED(status);
             if (status == D3DERR_INVALIDCALL) {
