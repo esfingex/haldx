@@ -1,18 +1,18 @@
-# Games
+# Juegos
 
-Each subdirectory is a **cartridge**, not a fork of the console.
+Cada subdirectorio es un **cartucho**, no un fork de la consola.
 
-A cartridge contains:
+Un cartucho contiene:
 
-- the generated C from the lifter (gitignored, produced locally);
-- game-specific hooks and patches;
-- a manifest/config with offsets, paths and input mappings;
-- a shared library exporting `haldx_cartridge_get_desc`.
+- El C generado por el lifter (ignorado por git, producido localmente).
+- Hooks y parches propios del juego.
+- Un manifiesto/configuración con offsets, rutas y mapeos de entrada.
+- Una biblioteca compartida que exporta `haldx_cartridge_get_desc`.
 
-It must not contain game assets or proprietary binaries. Users provide their
-own legally owned files.
+No debe contener assets del juego ni binarios propietarios. Cada usuario aporta
+sus propios archivos obtenidos legalmente.
 
-- `demo/` — reference cartridge used by the tests.
+- `demo/`: cartucho de referencia usado por los tests.
 
-Real game cartridges live in separate repositories; this repository must not
-contain game code, assets or generated C.
+Los cartuchos de juegos reales viven en repositorios separados; este repositorio
+no debe contener código de juegos, assets ni C generado.
