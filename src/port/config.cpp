@@ -109,7 +109,8 @@ std::string findConfig(const char* argv0, const ConfigOptions& options) {
         const char* xdg = std::getenv("XDG_CONFIG_HOME");
         const std::string base =
             (xdg && xdg[0] != '\0') ? std::string(xdg) : std::string(home) + "/.config";
-        const std::string userConfig = base + "/" + options.xdg_subdirectory + "/player.conf";
+        const std::string userConfig =
+            base + "/" + options.xdg_subdirectory + "/" + options.filename;
         if (readable(userConfig)) {
             return userConfig;
         }

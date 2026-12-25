@@ -131,6 +131,20 @@ int main() {
     HALDX_CHECK(xdgResult == xdgConfig.string());
     HALDX_CHECK(environmentValue(kKeyAVariable) == "from-xdg");
 
+    // A custom filename also uses that name under XDG, not a hardcoded player.conf.
+    clearEnvironment(kKeyAVariable);
+    const auto customXdg = xdgRoot / "haldx-custom" / "my-game.conf";
+    HALDX_CHECK(writeFile(customXdg, "key_a = from-custom-xdg\n"));
+    haldx::port::ConfigOptions customOptions;
+    customOptions.filename = "my-game.conf";
+    customOptions.xdg_subdirectory = "haldx-custom";
+    std::filesystem::current_path(emptyDirectory);
+    const std::string customResult =
+        haldx::port::applyConfig(nullptr, kKeys, sizeof(kKeys) / sizeof(kKeys[0]), customOptions);
+    std::filesystem::current_path(originalDirectory);
+    HALDX_CHECK(customResult == customXdg.string());
+    HALDX_CHECK(environmentValue(kKeyAVariable) == "from-custom-xdg");
+
     // No candidate returns an empty path and leaves the environment alone.
     clearEnvironment("XDG_CONFIG_HOME");
     clearEnvironment("HOME");
