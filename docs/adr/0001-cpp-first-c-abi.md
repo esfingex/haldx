@@ -1,32 +1,29 @@
-# ADR-0001: C++ first, C core, C ABI, Rust tools
+# ADR-0001: C++ para la consola, C para el juego, ABI C y Rust para herramientas
 
-- **Status:** Accepted
-- **Date:** 2026-12-01
+- **Estado:** aceptado
+- **Fecha:** 2026-12-01
 
-## Context
+## Contexto
 
-haldx needs to run recompiled x86 games on Windows and Android. The pieces have
-different natures:
+haldx debe ejecutar juegos x86 recompilados en Windows y Android. Las piezas
+tienen naturalezas distintas: el núcleo del juego es **C** generado y debe
+seguir siendo el oráculo de paridad; Win32/COM/D3D9/DXVK son territorio
+**C++**; las herramientas de host y algunos servicios se benefician de la
+seguridad de **Rust**; y módulos en distintos lenguajes tienen que llamarse
+entre sí.
 
-- the game core is generated **C** and must stay the parity oracle;
-- Win32/COM/D3D9/DXVK are **C++** territory;
-- host tools and future services benefit from **Rust**'s safety;
-- modules written in different languages still have to call each other.
+## Decisión
 
-## Decision
+- El núcleo del juego generado queda en C.
+- La consola, el HLE y los backends de plataforma se implementan en C++20.
+- Toda frontera entre módulos se expone con **ABI C**.
+- Rust se usa para herramientas de host y servicios donde aporta una ventaja
+  clara, conectados por el mismo ABI C.
+- No se mantienen implementaciones duplicadas en C++ y Rust del mismo módulo.
 
-- Keep the generated game core in C.
-- Implement the console, HLE and platform backends in C++20.
-- Expose every module boundary through a **C ABI**.
-- Use Rust for host tools and for services where it clearly wins, attached via
-  the same C ABI.
-- Do not maintain duplicate C++ and Rust implementations of the same module.
+## Consecuencias
 
-## Consequences
-
-- One stable seam; languages can be swapped behind it without recompiling the
-  world.
-- The Windows x86 host can start in C++ and migrate pieces to Rust later
-  without a big-bang rewrite.
-- DXVK remains C++ and is wrapped, not rewritten.
-- “100% Rust” is explicitly not a goal.
+- Hay una costura estable; los lenguajes pueden cambiar por detrás sin
+  recompilar todo.
+- DXVK sigue siendo C++ y se envuelve, no se reescribe.
+- “100% Rust” no es un objetivo.

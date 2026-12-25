@@ -1,30 +1,30 @@
-# ADR-0002: DXVK is the graphics backend
+# ADR-0002: DXVK es el backend gráfico
 
-- **Status:** Accepted
-- **Date:** 2026-12-01
+- **Estado:** aceptado
+- **Fecha:** 2026-12-01
 
-## Context
+## Contexto
 
-Games call Direct3D 9. Writing a D3D9→Vulkan translator from scratch is a
-multi-year project and duplicates proven work. DXVK already implements D3D9
-(and D3D10/11) on Vulkan, and DXVK Native covers Android windowing.
+Los juegos llaman a Direct3D 9. Escribir un traductor D3D9 → Vulkan desde cero
+es un proyecto de años y duplica trabajo probado. DXVK ya implementa D3D9,
+D3D10 y D3D11 sobre Vulkan, y DXVK Native cubre las ventanas en Android. La
+complejidad restante es de integración: WSI, D3DX, estados, shaders y ajustes
+por juego.
 
-The remaining complexity is integration: WSI, D3DX, state/shader quirks and
-per-game rendering fixes.
+## Decisión
 
-## Decision
+- La consola expone una costura gráfica pequeña orientada a D3D9.
+- DXVK es el backend principal en Android; en Windows es una opción, con D3D9
+  nativo como referencia/oráculo.
+- El renderer nunca se reescribe en Rust ni en C++.
+- Los ajustes de render de cada juego viven en el cartucho (hooks/config), no
+  en un segundo renderer.
 
-- The console exposes a small D3D9-facing graphics seam.
-- DXVK is the primary backend on Android; on Windows it is an option, with
-  native D3D9 as the reference/oracle.
-- The renderer is never rewritten in Rust or C++.
-- Per-game rendering fixes live in the cartridge (hooks/config), not in a
-  second renderer.
+## Consecuencias
 
-## Consequences
-
-- haldx depends on DXVK's build and license (zlib) rather than owning a
-  renderer.
-- WSI and device creation are platform-specific and stay behind the seam.
-- One primary backend per platform; no simultaneous `native_d3d9` + GLES +
-  DXVK paths.
+- haldx depende del build y la licencia de DXVK (zlib) en lugar de mantener un
+  renderer propio.
+- WSI y creación del dispositivo son específicos de plataforma y quedan detrás
+  de la costura.
+- Un backend principal por plataforma; no se usan D3D9 nativo + GLES + DXVK a
+  la vez.

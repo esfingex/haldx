@@ -1,54 +1,55 @@
-# Graphics
+# Gráficos
 
-## The contract
+## El contrato
 
-Recompiled games call **Direct3D 9**. That is the stable contract the console
-must satisfy. The renderer is not rewritten; it is translated.
+Los juegos recompilados llaman a **Direct3D 9**. Ese es el contrato estable
+que debe cumplir la consola. El renderer no se reescribe: se traduce.
 
 ```
-game (recompiled C)
-      │  D3D9 API
+juego (C recompilado)
+      │  API D3D9
       ▼
-haldx gfx seam (C ABI / C++ interface)
+costura gráfica de haldx (ABI C / interfaz C++)
       │
-      ├── DXVK backend        D3D9 → Vulkan (Android and optionally Windows)
-      └── native D3D9 backend Windows reference / oracle
+      ├── backend DXVK        D3D9 → Vulkan (Android y opcionalmente Windows)
+      └── backend D3D9 nativo referencia / oráculo en Windows
 ```
 
-## What is already solved
+## Qué aporta DXVK
 
-DXVK implements Direct3D 9/10/11 on Vulkan, including shader translation and
-state management. It exists for Windows and as DXVK Native for Android. haldx
-links it through its C entry points (`Direct3DCreate9`) and never reimplements
-it.
+DXVK implementa Direct3D 9/10/11 sobre Vulkan, incluida la traducción de
+shaders y la gestión de estado. Existe para Windows y como DXVK Native para
+Android. haldx lo enlaza por sus entradas C (`Direct3DCreate9`) y no lo
+reimplementa.
 
-## What remains
+## Qué queda pendiente o fuera de haldx
 
-- **WSI**: swapchain creation on `HWND` (Windows) vs `ANativeWindow` (Android).
-- **D3DX**: if the game statically links D3DX, it runs as recompiled guest code;
-  if it loads a DLL, the HLE must resolve it. DXVK handles the resulting DXSO
-  bytecode, not D3DX itself.
-- **Per-game fixes**: state blocks, formats, fixed-function quirks, shader
-  patches, render targets, widescreen/HUD offsets. These are hooks/config in
-  the cartridge, not a second renderer.
-- **Other APIs**: D3D8 (D8VK), DDraw (separate layer), OpenGL (platform GL).
-  They are future backends, not part of v0.1.
+- **WSI**: creación del swapchain sobre `HWND` (Windows) o `ANativeWindow`
+  (Android).
+- **D3DX**: si el juego enlaza D3DX estáticamente, corre como código invitado;
+  si lo carga como DLL, el HLE debe resolverla. DXVK procesa el bytecode DXSO,
+  no D3DX.
+- **Arreglos por juego**: estados, formatos, quirks de función fija, shaders,
+  render targets, widescreen/HUD. Son hooks/config del cartucho, no un segundo
+  renderer.
+- **Otras APIs**: D3D8 (D8VK), DDraw y OpenGL son backends futuros, no parte
+  de esta versión.
 
-## Rules
+## Reglas
 
-1. **One primary backend per platform.** No `native_d3d9` + `native_gles` +
-   DXVK live at the same time.
-2. **The seam is small**: create device, begin/end frame, present, resource
-   helpers. Game-specific behavior stays in the cartridge.
-3. **No host pointers in guest 32-bit slots.**
-4. **Log every unsupported call once**, with the guest return address, so the
-   cartridge can add a targeted hook instead of guessing.
+1. Un backend principal por plataforma; no usar D3D9 nativo + GLES + DXVK a la
+   vez.
+2. La costura es pequeña: crear dispositivo, begin/end frame, present y
+   helpers de recursos.
+3. Sin punteros del host en slots de 32 bits del invitado.
+4. Registrar una vez cada llamada no soportada, con la dirección de retorno del
+   invitado, para que el cartucho agregue un hook puntual.
 
-## Current state
+## Estado actual
 
-`src/gfx/backend.h` defines the console's presentation seam; `NullGfx` accepts
-frames and does nothing. The generic Linux D3D9 → DXVK Native bridge lives in
-`haldx::d3d9` (`src/d3d9/`, `src/platform/linux/`, headers under
-`include/haldx/player/`) and is built when `HALD_X_DXVK_INCLUDE_DIR` points at
-DXVK Native headers. Game-specific quirks stay in the cartridge and are passed
-through small profile setters or config.
+`src/gfx/backend.h` define la costura de presentación de la consola; `NullGfx`
+acepta frames y no hace nada. El puente genérico Linux D3D9 → DXVK Native vive
+en `haldx::d3d9` (`src/d3d9/`, `src/platform/linux/`, cabeceras en
+`include/haldx/player/`) y se compila cuando `HALD_X_DXVK_INCLUDE_DIR` apunta a
+los headers de DXVK Native. Los detalles de cada juego se pasan desde el
+cartucho con setters de perfil o configuración.

@@ -1,74 +1,71 @@
-# Roadmap
+# Hoja de ruta
 
-Each milestone has a concrete verification gate before it is considered done.
+Cada hito tiene una verificación concreta antes de considerarse terminado.
 
-## v0.1 — Console skeleton (current)
+## v0.1 — Esqueleto de la consola
 
-- [x] C ABI (`haldx/hal.h`, `haldx/cartridge.h`).
-- [x] Console context, cartridge loader, tick/present loop, logging.
-- [x] Demo cartridge (C++ + C guest stub).
-- [x] Null graphics backend behind a renderer seam.
-- [x] Rust cartridge inspector.
-- [x] Unit tests, Linux/Windows CI, formatting.
-- [x] ADRs and architecture documentation.
+- [x] ABI C (`haldx/hal.h`, `haldx/cartridge.h`).
+- [x] Contexto, carga de cartuchos, ciclo tick/present y logging.
+- [x] Cartucho demo (C++ + invitado C).
+- [x] Backend gráfico nulo detrás de una costura.
+- [x] Inspector de cartuchos en Rust.
+- [x] Tests, CI Linux/Windows y formato.
+- [x] ADR y documentación de arquitectura.
 
-Gate: `ctest`, `cargo test`, format check, build on Linux and Windows x86.
+Verificación: `ctest`, `cargo test`, formato y build Linux/Windows x86.
 
-## v0.2 — Platform services and HLE foundation
+## v0.2 — Plataforma y HLE
 
-- Files, threads, time and logging behind the C ABI.
-- Generic diagnostics: structured event log + crash summary (`haldx/diag.h`;
-  Windows signal capture still pending).
-- Win32 HLE skeleton (kernel32/user32 subset) with a strict “unimplemented”
-  path that names the import and guest return address.
-- Android platform backend (dlopen, AAudio, ANativeWindow) — compile-only first.
-- Port kit: generic config loader, SDL3 key/pad remap parser, AntiMicroX
-  `.amgp` reader, PCM mixer and SDL3 audio output (`haldx::port`). Landed
-  early; runtime headers are shared from `haldx/runtime/` and the DIK table
-  lives in `haldx/port/dik.h`.
-- Cartridge manifest (`haldx.cartridge`), project-directory loading and
-  asset root.
-- Generic SDL3 host kit (`haldx::sdl3_host`) with window/event loop, D3D9
-  host-window binding, remap, AntiMicroX profiles, screenshots and scripted
-  keys.
-- Standard `GameProfile` seam (`haldx/runtime/game_profile.h`) and generic HLE
-  modules for Win32 core/GDI/TAPI/comm/compat/window/threads/audio/files;
-  cartridges supply game facts and policy hooks.
+- [x] Kit de portabilidad: config, remap de teclado/mando, tabla DIK, perfiles
+      AntiMicroX, mezclador PCM y salida SDL3.
+- [x] Diagnóstico genérico: log estructurado y resumen de crash
+      (`haldx/diag.h`; captura de señales en Windows pendiente).
+- [x] Manifiesto `haldx.cartridge`, carga por directorio y `game_root`.
+- [x] Host SDL3 genérico (`haldx::sdl3_host`): ventana, eventos, remap,
+      perfiles, capturas y teclas programadas.
+- [x] `GameProfile` estándar (`haldx/runtime/game_profile.h`).
+- [x] Módulos HLE genéricos: archivos, hilos/timers, audio DirectSound,
+      kernel32, compat, ventanas, core/GDI/TAPI/comm, charset/formato/recursos
+      y feedback de DirectInput.
+- [ ] Backend Android y HLE completo de Win32.
 
-Gate: a guest entry point reaches a deterministic stub on both targets.
+Verificación: un punto de entrada invitado llega a un stub determinista en
+ambos targets.
 
-## v0.3 — Graphics
+## v0.3 — Gráficos
 
-- Generic D3D9 → DXVK Native bridge and DXVK window helper in
-  `haldx::d3d9`; per-game profile hooks are passed in by the cartridge.
-- DXVK backend behind the seam (device creation, swapchain, present).
-- Windows native D3D9 backend as oracle.
-- One white/clear frame from a cartridge on Windows and Android.
+- [x] Puente D3D9 → DXVK Native genérico en `haldx::d3d9`.
+- [ ] Backend DXVK detrás de la costura de presentación de la consola.
+- [ ] Backend D3D9 nativo en Windows como oráculo.
+- [ ] Un frame blanco/limpio desde un cartucho en Windows y Android.
 
-Gate: frame capture parity between the D3D9 oracle and DXVK for the same scene.
+Verificación: paridad de captura entre D3D9 nativo y DXVK para la misma escena.
 
-## v0.4 — Guest runtime
+## v0.4 — Runtime invitado
 
-- PE loader, guest memory, dispatch, TLS, threads.
-- Integrate the existing `pcrecomp` runtime and generated C.
-- First lifted function executes; difftest against the Windows host.
+- [ ] Cargador PE, memoria invitada, dispatch, TLS e hilos dentro de haldx.
+- [ ] Integrar el runtime de `pcrecomp` y el C generado.
+- [ ] Ejecutar la primera función liftada y comparar con el host Windows.
 
-Gate: the documented guest CRT boundary is reached on both targets.
+Verificación: alcanzar el límite documentado del CRT invitado en ambos
+targets.
 
-## v0.5 — Reference cartridge
+## v0.5 — Cartucho de referencia
 
-- Boot, intro, menu, gameplay loop and save/load flow.
-- Display/input compatibility, game hooks and user-provided asset discovery.
-- Per-game hooks live in an external cartridge repository, not in the
-  console.
+- [ ] Arranque, intros, menús, gameplay y guardar/cargar.
+- [ ] Compatibilidad de vídeo/entrada, hooks del juego y detección de assets
+      aportados por el usuario.
+- [ ] Los hooks de cada juego viven en su repositorio de cartucho, no aquí.
 
-Gate: a scripted gameplay path reaches the same state as the reference host.
+Verificación: un recorrido guionado de gameplay alcanza el mismo estado que el
+host de referencia.
 
-## v1.0 — Multi-cartridge family
+## v1.0 — Familia multi-cartucho
 
-- Second game as a cartridge using the same console.
-- Extract shared HLE/gfx work; delete per-game forks.
-- Document what is reusable and what is game-specific.
+- [ ] Segundo juego como cartucho sobre la misma consola.
+- [ ] Extraer HLE/gráficos compartidos y eliminar forks por juego.
+- [ ] Documentar qué es reutilizable y qué es propio de cada juego.
 
-Long-term, the same console can host other x86 PC games. That requires D3D8/
-DDraw/OpenGL backends and broader Win32 coverage; it is not a v1.0 promise.
+A largo plazo la misma consola puede alojar otros juegos x86; eso requiere
+backends D3D8/DDraw/OpenGL y más cobertura Win32, y no es un compromiso de
+v1.0.

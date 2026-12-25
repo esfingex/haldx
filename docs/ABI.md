@@ -1,41 +1,32 @@
-# The haldx C ABI
+# El ABI C de haldx
 
-ABI means *Application Binary Interface*: the binary-level contract for calling
-code — argument registers/stack, stack cleanup, symbol names, struct layout,
-alignment and ownership. It is not the same as an API (which functions exist).
+Un ABI es el contrato binario para llamar código: registros/stack, limpieza de
+argumentos, nombres de símbolos, layout de structs, alineación y propiedad de
+memoria. haldx usa **ABI C** en todas las fronteras entre módulos porque es
+estable entre C, C++, Rust, Zig y JNI, no expone name mangling ni STL y se
+versiona con `struct_size` y handles opacos.
 
-haldx uses the **C ABI** at every module boundary because it is:
+## Reglas
 
-- stable across C, C++, Rust, Zig and JNI;
-- free of C++ name mangling and STL layout;
-- easy to version with `struct_size` and opaque handles.
+1. Tipos de ancho fijo (`uint32_t`, `int64_t`, `double`).
+2. Handles opacos (`typedef struct haldx_ctx haldx_ctx;`).
+3. `struct_size` primero en structs extensibles; el productor rechaza tamaños
+   menores e ignora campos desconocidos del final.
+4. Sin excepciones cruzando la frontera: se capturan en el wrapper `extern "C"`
+   y se devuelve un `haldx_status`.
+5. Sin tipos STL en cabeceras públicas.
+6. Propiedad explícita: los strings de `haldx_cartridge_*` pertenecen al
+   cartucho y duran hasta descargarlo.
+7. En v0.1 cada contexto es de un solo hilo: todas las llamadas sobre un mismo
+   `haldx_ctx` salen del mismo hilo.
+8. Solo se exportan símbolos con `HALDX_API` o `HALDX_CARTRIDGE_API`; el resto
+   se compila con `-fvisibility=hidden`.
+9. `HALD_X_ABI_VERSION` se incrementa solo ante cambios incompatibles; los
+   campos nuevos usan `struct_size`.
 
-## Rules
-
-1. **Fixed-width types** in public headers (`uint32_t`, `int64_t`, `double`).
-2. **Opaque handles** instead of exposing implementation structs:
-   `typedef struct haldx_ctx haldx_ctx;`.
-3. **`struct_size` first** in extensible structs. A consumer sets it to
-   `sizeof(type)`; the producer rejects smaller values and ignores unknown
-   tail fields.
-4. **No exceptions across the boundary.** Catch at the `extern "C"` wrapper and
-   return `haldx_status`.
-5. **No STL types** (`std::string`, `std::vector`, `std::function`) in public
-   headers.
-6. **Explicit ownership.** Document who allocates and who frees. Strings
-   returned by `haldx_cartridge_*` are owned by the cartridge and stay valid
-   until unload/destroy.
-7. **Explicit thread-safety.** v0.1 is single-threaded: all calls on a context
-   come from the same thread.
-8. **Exported symbols only.** `-fvisibility=hidden` plus `HALDX_API` (or
-   `HALDX_CARTRIDGE_API` for the cartridge entry points).
-9. **Versioning.** `HALD_X_ABI_VERSION` bumps only for incompatible changes;
-   additive fields use `struct_size`.
-
-## Example
+## Ejemplo
 
 ```c
-/* public header */
 typedef struct haldx_config {
     uint32_t struct_size;
     haldx_log_fn log;
@@ -46,9 +37,10 @@ typedef struct haldx_config {
 ```
 
 ```cpp
-/* implementation */
 extern "C" HALDX_API haldx_ctx* haldx_create(const haldx_config* config) {
-    if (config && config->struct_size < sizeof(haldx_config)) return nullptr;
+    if (config != nullptr && config->struct_size < sizeof(haldx_config)) {
+        return nullptr;
+    }
     try {
         /* ... */
     } catch (...) {
@@ -57,32 +49,30 @@ extern "C" HALDX_API haldx_ctx* haldx_create(const haldx_config* config) {
 }
 ```
 
-The implementation is C++ internally; the symbol and calling convention are C.
+La implementación es C++ por dentro; el símbolo y la convención de llamada son C.
 
-## Optional interactive cartridge entry
+## Entrada interactiva opcional
 
-`haldx_run_interactive(ctx, &exit_code)` resolves the optional
-`haldx_cartridge_run(haldx_ctx*)` symbol from the loaded cartridge. It returns
-`HALDX_ERR_UNSUPPORTED` when the cartridge only supports the headless
-`tick`/`present` loop, so existing cartridges remain compatible.
+`haldx_run_interactive(ctx, &exit_code)` busca el símbolo opcional
+`haldx_cartridge_run(haldx_ctx*)` en el cartucho. Si no existe devuelve
+`HALDX_ERR_UNSUPPORTED`; los cartuchos que solo implementan `tick`/`present`
+siguen funcionando igual.
 
-## Guest ABI vs host ABI
+## ABI del invitado frente al ABI del host
 
-- **Guest x86**: the recompiled code expects `cdecl`/`stdcall`/`thiscall`
-  semantics, 32-bit pointers, its own stack and SEH. The lifter/HLE emulate
-  this.
-- **Host C**: the console and its modules. 64-bit or 32-bit host pointers
-  depending on the target; guest addresses stay `uint32_t` offsets.
+- **Invitado x86**: el código recompilado espera `cdecl`/`stdcall`/`thiscall`,
+  punteros de 32 bits, su propio stack y SEH. Lo emula el lifter/HLE.
+- **Host C**: consola y módulos. Punteros de 64 o 32 bits según el host; las
+  direcciones del invitado son offsets `uint32_t`.
+- Nunca guardar un puntero del host en un slot de 32 bits del invitado.
 
-Never store a host pointer in a guest 32-bit slot.
+## Al agregar una función pública
 
-## Adding a function
-
-- [ ] Fixed-width types, no STL.
-- [ ] Opaque structs / `struct_size`.
-- [ ] `extern "C"` + `HALD_X_API`.
-- [ ] Error code, no exception.
-- [ ] Ownership documented.
-- [ ] Null/argument validation.
-- [ ] Test in `tests/`.
-- [ ] ABI version or `struct_size` note if incompatible.
+- [ ] Tipos de ancho fijo, sin STL.
+- [ ] Structs opacos o con `struct_size`.
+- [ ] `extern "C"` + `HALDX_API`.
+- [ ] Código de error, sin excepción.
+- [ ] Propiedad de memoria documentada.
+- [ ] Validación de argumentos nulos.
+- [ ] Test en `tests/`.
+- [ ] Nota de versión de ABI si el cambio es incompatible.

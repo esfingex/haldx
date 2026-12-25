@@ -1,29 +1,28 @@
-# ADR-0003: Cartridges are shared libraries with a C descriptor
+# ADR-0003: los cartuchos son bibliotecas compartidas con descriptor C
 
-- **Status:** Accepted
-- **Date:** 2026-12-01
+- **Estado:** aceptado
+- **Fecha:** 2026-12-01
 
-## Context
+## Contexto
 
-The console must load a game-specific payload (lifted C, hooks, config) without
-knowing the game at compile time. A manifest alone cannot carry executable
-behavior; a full executable per game duplicates the console.
+La consola debe cargar el payload de un juego (C liftado, hooks y config) sin
+conocerlo en tiempo de compilación. Un manifiesto solo no puede llevar
+comportamiento ejecutable, y un ejecutable por juego duplica la consola.
 
-## Decision
+## Decisión
 
-- A cartridge is a shared library (`.so`/`.dll`).
-- It exports exactly one required C symbol:
-  `haldx_cartridge_get_desc`.
-- The returned descriptor carries metadata and `init`/`tick`/`shutdown`
-  callbacks.
-- The console validates `struct_size` before using any field.
-- Game-specific hooks, offsets and asset paths live inside the cartridge.
+- Un cartucho es una biblioteca compartida (`.so`/`.dll`).
+- Exporta el símbolo C obligatorio `haldx_cartridge_get_desc`.
+- El descriptor devuelto tiene metadata y callbacks `init`/`tick`/`shutdown`.
+- La consola valida `struct_size` antes de usar cualquier campo.
+- Los hooks, offsets y rutas de assets del juego viven dentro del cartucho.
+- Un manifiesto `haldx.cartridge` añade metadata declarativa, ruta de
+  biblioteca, `executable` y `assets`.
 
-## Consequences
+## Consecuencias
 
-- Adding a game means building a cartridge, not the console.
-- The same cartridge can be loaded on Windows and Android (recompiled per
-  target) as long as the ABI matches.
-- The descriptor is extensible via `struct_size`; no C++ ABI is exposed.
-- A future `haldx.cartridge` manifest will add declarative metadata and asset
-  discovery without replacing the descriptor.
+- Agregar un juego significa construir un cartucho, no tocar la consola.
+- El mismo cartucho puede cargarse en Windows y Android (recompilado por
+  target) mientras coincida el ABI.
+- El descriptor es extensible mediante `struct_size`; no se expone ABI C++.
+- El manifiesto no reemplaza al descriptor: solo lo acompaña.
