@@ -629,6 +629,7 @@ void describeOriginal(uint32_t address, D3DSURFACE_DESC* desc) {
 }
 } // namespace
 
+#include "postfx_lut_shader.inc"
 #include "postfx_shader.inc"
 
 namespace {
@@ -640,11 +641,19 @@ struct PostFxRuntime {
     float brightness = 0.0f;
     IDirect3DDevice9* device = nullptr;
     IDirect3DPixelShader9* shader = nullptr;
+    IDirect3DPixelShader9* lutShader = nullptr;
     IDirect3DTexture9* sceneTexture = nullptr;
     IDirect3DSurface9* sceneSurface = nullptr;
+    IDirect3DTexture9* lutTexture = nullptr;
     uint32_t width = 0;
     uint32_t height = 0;
     D3DFORMAT format = D3DFMT_UNKNOWN;
+    bool hasLut = false;
+    uint32_t lutWidth = 0;
+    uint32_t lutHeight = 0;
+    uint32_t lutSize = 0;
+    float lutStrength = 0.0f;
+    std::vector<uint8_t> lutPixels;
 };
 PostFxRuntime s_postfx;
 
@@ -664,9 +673,17 @@ void releasePostFxScene() {
 
 void resetPostFxResources() {
     releasePostFxScene();
+    if (s_postfx.lutTexture) {
+        s_postfx.lutTexture->Release();
+        s_postfx.lutTexture = nullptr;
+    }
     if (s_postfx.shader) {
         s_postfx.shader->Release();
         s_postfx.shader = nullptr;
+    }
+    if (s_postfx.lutShader) {
+        s_postfx.lutShader->Release();
+        s_postfx.lutShader = nullptr;
     }
     s_postfx.device = nullptr;
 }
@@ -674,6 +691,8 @@ void resetPostFxResources() {
 void configurePostFx(const HaldxD3D9PostFxSettings* settings) {
     if (!settings) {
         s_postfx.enabled = false;
+        s_postfx.hasLut = false;
+        s_postfx.lutPixels.clear();
         resetPostFxResources();
         return;
     }
@@ -682,7 +701,22 @@ void configurePostFx(const HaldxD3D9PostFxSettings* settings) {
     s_postfx.saturation = clamp(settings->saturation, 0.0f, 2.5f);
     s_postfx.sharpen = clamp(settings->sharpen, 0.0f, 2.5f);
     s_postfx.brightness = clamp(settings->brightness, -0.5f, 0.5f);
+    s_postfx.hasLut = false;
+    s_postfx.lutWidth = settings->lut_width;
+    s_postfx.lutHeight = settings->lut_height;
+    s_postfx.lutSize = settings->lut_size;
+    s_postfx.lutStrength = clamp(settings->lut_strength, 0.0f, 1.0f);
+    s_postfx.lutPixels.clear();
+    if (settings->lut_pixels && settings->lut_width && settings->lut_height &&
+        settings->lut_size >= 2 && settings->lut_size <= 64 &&
+        settings->lut_width == settings->lut_size * settings->lut_size &&
+        settings->lut_height == settings->lut_size && s_postfx.lutStrength > 0.0f) {
+        const size_t bytes = size_t(settings->lut_width) * settings->lut_height * 4u;
+        s_postfx.lutPixels.assign(settings->lut_pixels, settings->lut_pixels + bytes);
+        s_postfx.hasLut = true;
+    }
     s_postfx.enabled = true;
+    resetPostFxResources();
 }
 
 void runD3D9PostProcess(IDirect3DDevice9* device) {
@@ -705,6 +739,36 @@ void runD3D9PostProcess(IDirect3DDevice9* device) {
             NFS_RUNTIME_LOG(ANDROID_LOG_WARN, "haldx", "D3D9 postfx shader creation failed");
             backbuffer->Release();
             return;
+        }
+        if (s_postfx.hasLut) {
+            if (FAILED(device->CreatePixelShader(
+                    reinterpret_cast<const DWORD*>(kPostFxLutPixelShader), &s_postfx.lutShader)) ||
+                !s_postfx.lutShader) {
+                NFS_RUNTIME_LOG(ANDROID_LOG_WARN, "haldx",
+                                "D3D9 postfx LUT shader creation failed; using scalar postfx");
+                s_postfx.hasLut = false;
+            } else if (FAILED(device->CreateTexture(s_postfx.lutWidth, s_postfx.lutHeight, 1, 0,
+                                                    D3DFMT_A8R8G8B8, D3DPOOL_MANAGED,
+                                                    &s_postfx.lutTexture, nullptr)) ||
+                       !s_postfx.lutTexture) {
+                NFS_RUNTIME_LOG(ANDROID_LOG_WARN, "haldx", "D3D9 postfx LUT texture failed (%ux%u)",
+                                s_postfx.lutWidth, s_postfx.lutHeight);
+                s_postfx.hasLut = false;
+            } else {
+                D3DLOCKED_RECT locked{};
+                if (FAILED(s_postfx.lutTexture->LockRect(0, &locked, nullptr, 0)) ||
+                    !locked.pBits) {
+                    s_postfx.hasLut = false;
+                } else {
+                    for (uint32_t y = 0; y < s_postfx.lutHeight; ++y) {
+                        std::memcpy(static_cast<uint8_t*>(locked.pBits) +
+                                        size_t(y) * size_t(locked.Pitch),
+                                    s_postfx.lutPixels.data() + size_t(y) * s_postfx.lutWidth * 4u,
+                                    size_t(s_postfx.lutWidth) * 4u);
+                    }
+                    s_postfx.lutTexture->UnlockRect(0);
+                }
+            }
         }
     }
     if (!s_postfx.sceneTexture || s_postfx.width != desc.Width || s_postfx.height != desc.Height ||
@@ -771,8 +835,21 @@ void runD3D9PostProcess(IDirect3DDevice9* device) {
     device->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
     device->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
     device->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    const bool useLut = s_postfx.hasLut && s_postfx.lutShader && s_postfx.lutTexture;
+    if (useLut) {
+        device->SetTexture(1, s_postfx.lutTexture);
+        device->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+        device->SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+        device->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+        device->SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+        device->SetSamplerState(1, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+        device->SetSamplerState(1, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+        device->SetSamplerState(1, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+        device->SetSamplerState(1, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+        device->SetSamplerState(1, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    }
     device->SetVertexShader(nullptr);
-    device->SetPixelShader(s_postfx.shader);
+    device->SetPixelShader(useLut ? s_postfx.lutShader : s_postfx.shader);
     device->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
     device->SetStreamSource(0, nullptr, 0, 0);
     device->SetIndices(nullptr);
@@ -782,6 +859,13 @@ void runD3D9PostProcess(IDirect3DDevice9* device) {
                        s_postfx.brightness};
     device->SetPixelShaderConstantF(0, texel, 1);
     device->SetPixelShaderConstantF(1, params, 1);
+    if (useLut) {
+        const float n = static_cast<float>(s_postfx.lutSize);
+        float lutParams[4] = {n, n - 1.0f, 1.0f / (n * n), 1.0f / n};
+        float lutParams2[4] = {0.5f, 1.0f, s_postfx.lutStrength, 0.5f / n};
+        device->SetPixelShaderConstantF(6, lutParams, 1);
+        device->SetPixelShaderConstantF(7, lutParams2, 1);
+    }
     struct PostFxVertex {
         float x, y, z, rhw, u, v;
     };

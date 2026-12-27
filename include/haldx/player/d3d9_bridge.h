@@ -40,6 +40,13 @@ struct HaldxD3D9PostFxSettings {
     float saturation;  // 1.0 = unchanged
     float sharpen;     // 0.0 = unchanged
     float brightness;  // 0.0 = unchanged
+    // Optional 2D-strip colour LUT: BGRA8, width = lut_size * lut_size,
+    // height = lut_size (slices along U, red inside a slice, green along V).
+    uint32_t lut_width;
+    uint32_t lut_height;
+    uint32_t lut_size;
+    float lut_strength;       // 0..1, 0 = no LUT
+    const uint8_t* lut_pixels; // lut_width * lut_height * 4 bytes, or null
 };
 void setD3D9PostFx(const HaldxD3D9PostFxSettings* settings);
 void configureD3D9Bridge(void* guestBase,uint32_t (*allocator)(uint32_t),void (*deallocator)(uint32_t));
