@@ -19,21 +19,45 @@ recompilador dinámico.
 
 ## Inicio rápido
 
-Requisitos: CMake ≥ 3.22, compilador C++20, Ninja y, para las herramientas
-Rust, un toolchain de Rust.
+En Linux (Arch/CachyOS, Debian/Ubuntu, Fedora, openSUSE, Alpine o Void) o
+macOS con Homebrew, el script de bootstrap instala las librerías de
+compilación que correspondan al sistema, compila el preset Release y lo instala
+en `../haldx-install`:
 
 ```bash
-cmake --preset dev
-cmake --build --preset dev
-ctest --preset dev
+./scripts/bootstrap.sh
+```
+
+Para habilitar el puente D3D9 → DXVK (necesario para los cartuchos con player
+Linux), indicá los headers de DXVK Native o dejá que detecte el checkout
+vecino:
+
+```bash
+./scripts/bootstrap.sh \
+  --dxvk-include ../nfsu2-haldx/work/dxvk-native/usr/include/dxvk \
+  --prefix ../haldx-install
+```
+
+Opciones útiles: `--skip-deps` (no instala paquetes del sistema), `--no-install`
+(solo compila), `--test` (corre `ctest --preset release`) y `--jobs N`.
+
+### Compilación manual
+
+Requisitos: CMake ≥ 3.22, Ninja, compilador C++20 (clang recomendado) y, para
+las herramientas Rust, un toolchain de Rust.
+
+```bash
+CC=clang CXX=clang++ cmake --preset release
+cmake --build --preset release
+ctest --preset release
 
 # Host principal: usa la entrada interactiva del cartucho si existe;
 # si no, corre el ciclo headless.
-./build/dev/bin/haldx ./build/dev/bin/libdemo_cartridge.so --ticks 3
+./build/release/bin/haldx ./build/release/bin/libdemo_cartridge.so --ticks 3
 
 # Host explícitamente headless.
-./build/dev/bin/haldx-console \
-  --cartridge ./build/dev/bin/libdemo_cartridge.so \
+./build/release/bin/haldx-console \
+  --cartridge ./build/release/bin/libdemo_cartridge.so \
   --ticks 3
 ```
 
@@ -157,7 +181,20 @@ crates/haldx-tools/   herramientas Rust
 docs/                 arquitectura, ABI, cartuchos, GameProfile, etc.
 ```
 
-## Compilación y pruebas
+### Compilación manual con Release
+
+El bootstrap usa por defecto el preset `release` (sin sanitizers) y el
+compilador clang. Los pasos equivalentes a mano son:
+
+```bash
+CC=clang CXX=clang++ cmake --preset release
+cmake --build --preset release
+ctest --preset release
+cmake --install build/release --prefix ../haldx-install
+```
+
+También existe el preset `dev` (Ninja, Debug, sanitizers) para desarrollo y
+`scripts/check.sh` para correr los gates completos:
 
 ```bash
 cmake --preset dev
