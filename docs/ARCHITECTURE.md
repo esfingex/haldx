@@ -54,7 +54,7 @@ misma función en C++ y Rust es un error de arquitectura.
 |---|---|
 | `haldx::haldx_port` | config `clave=valor`, parser de remap teclado/mando, tabla DIK, lector AntiMicroX, mezclador PCM, resampler, watchdog de audio y ajuste de CPU/hilos |
 | `haldx::haldx_port_sdl` | salida de audio SDL3 y contadores `SdlAudioStats` |
-| `haldx::d3d9` | puente D3D9 → DXVK Native, ventana DXVK y hooks Linux |
+| `haldx::d3d9` | puente D3D9 → DXVK Native, reemplazo de texturas, post-procesado (escalar y LUT), ventana DXVK y hooks Linux |
 | `haldx::sdl3_host` | ventana SDL3, eventos, remap, perfiles, capturas y teclas programadas |
 
 Las claves, voces, offsets y hooks de cada juego quedan en el cartucho.
@@ -77,9 +77,10 @@ Ver [GAMEPROFILE.md](GAMEPROFILE.md) y [CARTRIDGE.md](CARTRIDGE.md).
 
 La consola presenta el contrato **Direct3D 9**. En Linux el puente genérico
 `haldx::d3d9` traduce a DXVK Native; en Windows se puede usar D3D9 nativo como
-oráculo. DXVK es una dependencia y no se reescribe. Los ajustes de shaders,
-estados, HUD o widescreen de un juego son hooks/config del cartucho, no un
-segundo renderer. Ver [GRAPHICS.md](GRAPHICS.md).
+oráculo. DXVK es una dependencia y no se reescribe. El puente expone hooks
+genéricos de reemplazo de texturas y post-procesado (escalar y LUT de color);
+los ajustes de shaders, estados, HUD, presets o widescreen de un juego son
+hooks/config del cartucho, no un segundo renderer. Ver [GRAPHICS.md](GRAPHICS.md).
 
 ## Fuera del alcance de la versión inicial
 

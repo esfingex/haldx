@@ -64,10 +64,10 @@ ctest --preset release
 Para un proyecto de cartucho con manifiesto `haldx.cartridge`:
 
 ```bash
-./build/dev/bin/haldx --project /ruta/al/proyecto \
+./build/release/bin/haldx --project /ruta/al/proyecto \
   --game-root /ruta/a/los-datos-del-juego
 
-./build/dev/bin/haldx-console --project /ruta/al/proyecto \
+./build/release/bin/haldx-console --project /ruta/al/proyecto \
   --game-root /ruta/a/los-datos-del-juego --ticks 3
 ```
 
@@ -78,7 +78,7 @@ cuyo manifiesto declare `executable = <nombre>` en `HALDX_CARTRIDGE_PATH`,
 
 ```bash
 HALDX_CARTRIDGE_PATH=/ruta/al/proyecto \
-  ./build/dev/bin/haldx /ruta/al/juego/GAME.EXE
+  ./build/release/bin/haldx /ruta/al/juego/GAME.EXE
 ```
 
 `--cartridge` acepta una biblioteca, un directorio de proyecto o un archivo
@@ -108,7 +108,8 @@ Con eso se instalan también los targets `haldx::d3d9` y `haldx::sdl3_host`.
 - `haldx::port`: configuración, remapeo de teclas y mandos, tabla DIK, lector
   de perfiles AntiMicroX, mezclador PCM, watchdog de audio, salida SDL3 y
   ajuste de hilos/CPU.
-- `haldx::d3d9`: puente genérico D3D9 → DXVK Native, ventana DXVK y hooks de
+- `haldx::d3d9`: puente genérico D3D9 → DXVK Native, reemplazo genérico de
+  texturas, post-procesado (escalar y LUT de color), ventana DXVK y hooks de
   plataforma Linux.
 - `haldx::sdl3_host`: ventana SDL3, eventos, entrada de teclado/ratón/mando,
   perfiles AntiMicroX, capturas y teclas programadas.
@@ -140,8 +141,8 @@ manifiesto `haldx.cartridge`.
 
 Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
 [docs/ABI.md](docs/ABI.md), [docs/CARTRIDGE.md](docs/CARTRIDGE.md),
-[docs/GAMEPROFILE.md](docs/GAMEPROFILE.md) y
-[docs/ROADMAP.md](docs/ROADMAP.md).
+[docs/GAMEPROFILE.md](docs/GAMEPROFILE.md),
+[docs/GRAPHICS.md](docs/GRAPHICS.md) y [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Lift y análisis
 

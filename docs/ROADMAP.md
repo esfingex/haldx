@@ -35,6 +35,8 @@ ambos targets.
 ## v0.3 — Gráficos
 
 - [x] Puente D3D9 → DXVK Native genérico en `haldx::d3d9`.
+- [x] Hooks genéricos Linux: reemplazo de texturas (BGRA8/DXT con mipmaps),
+  post-procesado (contraste/saturación/nitidez/brillo) y LUT de color 2D.
 - [ ] Backend DXVK detrás de la costura de presentación de la consola.
 - [ ] Backend D3D9 nativo en Windows como oráculo.
 - [ ] Un frame blanco/limpio desde un cartucho en Windows y Android.

@@ -60,6 +60,42 @@ Los módulos `guest_files.inc`, `guest_kernel.inc`, `guest_modules.inc` y los
 demás HLE genéricos leen estos campos. El cartucho conserva solo su
 configuración de perfil, hooks, runtime/HLE específico y `widescreen.c`.
 
+## Overlays de archivos del host
+
+`resolve_host_path(user, relative_lower, host_path)` permite que el cartucho
+resuelva un archivo del juego a un path del host fuera de `host_game_root`
+(por ejemplo, archivos sueltos de un mod local). Se llama después de normalizar
+la ruta del invitado, quitar `guest_root` y aplicar `map_guest_path`; recibe la
+ruta relativa en minúsculas y con `/`. Si devuelve `true`, el HLE usa
+`host_path` y lo cachea; si devuelve `false`, sigue la resolución normal dentro
+de `host_game_root`.
+
+`map_guest_path(user, normalized_guest, mapped)` permite reescribir la ruta
+lógica del invitado antes de resolverla. El callback solo debe devolver paths
+seguros y relativos al conjunto de datos que el cartucho quiere exponer.
+
+```cpp
+#include <haldx/runtime/game_profile.h>
+#include <unordered_map>
+
+void configureOverlayProfile(std::unordered_map<std::string, std::string>& overlay) {
+    auto& p = haldx::runtime::gameProfile();
+    p.user = &overlay;
+    p.resolve_host_path = [](void* user, const std::string& relativeLower,
+                             std::string& hostPath) {
+        const auto& files = *static_cast<std::unordered_map<std::string, std::string>*>(user);
+        const auto it = files.find(relativeLower);
+        if (it == files.end())
+            return false;
+        hostPath = it->second;
+        return true;
+    };
+}
+```
+
+Este es el hook que usa `nfsu2-haldx` para sus overlays de mods; el catálogo y
+el escaneo de archivos quedan en el cartucho.
+
 ## Cómo incluir los módulos HLE
 
 Los `.inc` están en `include/haldx/runtime/hle/`. Se incluyen dentro de la
