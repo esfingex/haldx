@@ -15,7 +15,7 @@ extern "C" {
  * startup. All entry points are safe to call from multiple threads except
  * haldx_diag_init()/haldx_diag_shutdown(), which must be serialized. */
 
-#define HALDX_DIAG_MESSAGE_MAX 192u
+#define HALDX_DIAG_MESSAGE_MAX 384u
 #define HALDX_DIAG_CATEGORY_MAX 24u
 #define HALDX_DIAG_MAX_EVENTS 256u
 

@@ -34,8 +34,7 @@ int main() {
     if (haldx::port::getHardwareFingerprint() != info.fingerprint)
         return fail("fingerprint is not stable");
     const std::string summary = haldx::port::getHardwareSummary();
-    if (summary.find("CPU ") == std::string::npos ||
-        summary.find("GPU ") == std::string::npos)
+    if (summary.find("CPU ") == std::string::npos || summary.find("GPU ") == std::string::npos)
         return fail("summary missing CPU/GPU sections");
 
     haldx::port::initTopology();
@@ -58,8 +57,7 @@ int main() {
     if (!haldx::port::autotuneRunning())
         return fail("calibration ended after one window");
     haldx::port::ThreadPolicy switched = haldx::port::autotuneStep(10.0);
-    if (switched != haldx::port::ThreadPolicy::ALL_CORES ||
-        !haldx::port::autotuneRunning())
+    if (switched != haldx::port::ThreadPolicy::ALL_CORES || !haldx::port::autotuneRunning())
         return fail("candidate switch to ALL_CORES failed");
     haldx::port::autotuneStep(20.0);
     const haldx::port::ThreadPolicy winner = haldx::port::autotuneStep(20.0);
