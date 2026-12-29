@@ -40,6 +40,12 @@ target_link_libraries(test_audio_mixer PRIVATE haldx::port ${CMAKE_DL_LIBS})
 haldx_set_warnings(test_audio_mixer)
 add_test(NAME haldx.audio_mixer COMMAND test_audio_mixer)
 
+add_executable(test_performance_tuner test_performance_tuner.cpp)
+target_include_directories(test_performance_tuner PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(test_performance_tuner PRIVATE haldx::port ${CMAKE_DL_LIBS})
+haldx_set_warnings(test_performance_tuner)
+add_test(NAME haldx.performance_tuner COMMAND test_performance_tuner)
+
 if(TARGET haldx_port_sdl)
     add_executable(test_input_remap test_input_remap.cpp)
     target_include_directories(test_input_remap PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

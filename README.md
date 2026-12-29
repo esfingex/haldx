@@ -127,7 +127,8 @@ Con DXVK Native y SDL3 disponibles se instalan también los targets
 - `haldx-console`: ejecutable headless explícito.
 - `haldx::port`: configuración, remapeo de teclas y mandos, tabla DIK, lector
   de perfiles AntiMicroX, mezclador PCM, watchdog de audio, salida SDL3 y
-  ajuste de hilos/CPU.
+  detección de hardware + auto-tuning de hilos/AUTO-calibración por equipo
+  (`docs/PERFORMANCE.md`).
 - `haldx::d3d9`: puente genérico D3D9 → DXVK Native, reemplazo genérico de
   texturas, post-procesado (escalar y LUT de color), ventana DXVK y hooks de
   plataforma Linux.
@@ -162,7 +163,8 @@ manifiesto `haldx.cartridge`.
 Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
 [docs/ABI.md](docs/ABI.md), [docs/CARTRIDGE.md](docs/CARTRIDGE.md),
 [docs/GAMEPROFILE.md](docs/GAMEPROFILE.md),
-[docs/GRAPHICS.md](docs/GRAPHICS.md) y [docs/ROADMAP.md](docs/ROADMAP.md).
+[docs/GRAPHICS.md](docs/GRAPHICS.md),
+[docs/PERFORMANCE.md](docs/PERFORMANCE.md) y [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Lift y análisis
 
