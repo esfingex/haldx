@@ -17,59 +17,71 @@ recompilador dinámico.
 > diagnóstico y perfil de juego). El runtime del invitado y los hooks de cada
 > juego viven en el proyecto del cartucho.
 
-## Inicio rápido
+## Instalación
 
-En Linux (Arch/CachyOS, Debian/Ubuntu, Fedora, openSUSE, Alpine o Void) o
-macOS con Homebrew, el script de bootstrap instala las librerías de
-compilación que correspondan al sistema, compila el preset Release y lo instala
-en `../haldx-install`:
+Un solo comando: el bootstrap instala las dependencias del sistema según la
+distribución (Linux) o Homebrew (macOS), compila el preset `release` y lo
+instala en `../haldx-install`:
 
 ```bash
+git clone https://github.com/esfingex/haldx.git
+cd haldx
 ./scripts/bootstrap.sh
 ```
 
-Para habilitar el puente D3D9 → DXVK (necesario para los cartuchos con player
-Linux), indicá los headers de DXVK Native o dejá que detecte el checkout
-vecino:
+Para habilitar el puente D3D9 → DXVK (necesario para cartuchos con player
+Linux), pasá los headers de DXVK Native o dejá que detecte el checkout vecino:
 
 ```bash
 ./scripts/bootstrap.sh \
-  --dxvk-include ../nfsu2-haldx/work/dxvk-native/usr/include/dxvk \
-  --prefix ../haldx-install
+  --dxvk-include ../nfsu2-haldx/work/dxvk-native/usr/include/dxvk
 ```
 
-Opciones útiles: `--skip-deps` (no instala paquetes del sistema), `--no-install`
-(solo compila), `--test` (corre `ctest --preset release`) y `--jobs N`.
+Opciones: `--prefix DIR`, `--skip-deps`, `--no-install`, `--test`, `--jobs N`
+(ver `./scripts/bootstrap.sh --help`).
 
-### Instalación y desinstalación
-
-`scripts/install.sh` instala un build Release ya compilado (`build/release`)
-como prefijo autocontenido: host `haldx`/`haldx-console`, librerías, headers,
-paquete CMake, herramientas de lift/parches y los CLIs Rust `haldx-forge` y
-`haldx-cartridge-check`. Por defecto enlaza los ejecutables en `~/.local/bin`
-para dejarlos disponibles en el `PATH`:
+Si ya tenés un build `release` y solo querés instalar o desinstalar en un
+prefijo propio:
 
 ```bash
 ./scripts/install.sh --prefix ~/.local/share/haldx
 ./scripts/install.sh --prefix ~/.local/share/haldx --uninstall
 ```
 
-Opciones útiles: `--build-dir DIR` (árbol CMake alternativo), `--link-bin DIR`
-(directorio de enlaces), `--no-link-bin`, `--skip-tools` (no compila ni
-instala los CLIs Rust) y `--uninstall [PREFIX]`. El `scripts/bootstrap.sh`
-también delega la instalación final en este script. Tras instalar, los
-cartuchos la consumen con `cmake -DCMAKE_PREFIX_PATH="$prefix"`.
+`install.sh` instala el host `haldx`/`haldx-console`, librerías, headers,
+paquete CMake, herramientas de lift/parches y los CLIs Rust `haldx-forge` y
+`haldx-cartridge-check`; crea enlaces en `~/.local/bin` por defecto. Opciones:
+`--build-dir DIR`, `--link-bin DIR`, `--no-link-bin`, `--skip-tools`,
+`--uninstall [PREFIX]` (ver `./scripts/install.sh --help`). El bootstrap usa
+este instalador al final. Los cartuchos lo consumen con
+`cmake -DCMAKE_PREFIX_PATH="$prefix"`.
 
-### Compilación manual
+## Compilación manual y desarrollo
 
-Requisitos: CMake ≥ 3.22, Ninja, compilador C++20 (clang recomendado) y, para
-las herramientas Rust, un toolchain de Rust.
+Requisitos: CMake ≥ 3.22, Ninja, compilador C++20 (clang recomendado), SDL3
+para el host (`haldx::sdl3_host`) y toolchain de Rust para las herramientas.
+Para el puente D3D9 hace falta DXVK Native (headers y `libdxvk_d3d9`).
 
 ```bash
-CC=clang CXX=clang++ cmake --preset release
+# Release + instalación manual
+CC=clang CXX=clang++ cmake --preset release \
+  -DHALD_X_DXVK_INCLUDE_DIR=/ruta/a/dxvk-native/usr/include/dxvk
 cmake --build --preset release
-ctest --preset release
+cmake --install build/release --prefix ../haldx-install
+```
 
+```bash
+# Desarrollo (Debug + sanitizers) y gates completos
+cmake --preset dev
+cmake --build --preset dev
+ctest --preset dev
+cargo test --manifest-path crates/haldx-tools/Cargo.toml
+scripts/check.sh   # configure + build + tests + lint + cargo test
+```
+
+### Ejecutar haldx
+
+```bash
 # Host principal: usa la entrada interactiva del cartucho si existe;
 # si no, corre el ciclo headless.
 ./build/release/bin/haldx ./build/release/bin/libdemo_cartridge.so --ticks 3
@@ -103,19 +115,8 @@ HALDX_CARTRIDGE_PATH=/ruta/al/proyecto \
 `--cartridge` acepta una biblioteca, un directorio de proyecto o un archivo
 `haldx.cartridge`; `--project` es el alias explícito para directorios.
 
-### Compilar con DXVK Native y SDL3
-
-El puente D3D9 → DXVK y el host SDL3 son opcionales. Para activarlos, indicar
-los headers de DXVK Native y tener SDL3 disponible:
-
-```bash
-cmake --preset release \
-  -DHALD_X_DXVK_INCLUDE_DIR=/ruta/a/dxvk-native/usr/include/dxvk
-cmake --build --preset release
-cmake --install build/release --prefix ../haldx-install
-```
-
-Con eso se instalan también los targets `haldx::d3d9` y `haldx::sdl3_host`.
+Con DXVK Native y SDL3 disponibles se instalan también los targets
+`haldx::d3d9` y `haldx::sdl3_host`.
 
 ## Qué incluye
 
@@ -200,35 +201,6 @@ games/demo/           cartucho de ejemplo
 crates/haldx-tools/   herramientas Rust
 docs/                 arquitectura, ABI, cartuchos, GameProfile, etc.
 ```
-
-### Compilación manual con Release
-
-El bootstrap usa por defecto el preset `release` (sin sanitizers) y el
-compilador clang. Los pasos equivalentes a mano son:
-
-```bash
-CC=clang CXX=clang++ cmake --preset release
-cmake --build --preset release
-ctest --preset release
-cmake --install build/release --prefix ../haldx-install
-```
-
-También existe el preset `dev` (Ninja, Debug, sanitizers) para desarrollo y
-`scripts/check.sh` para correr los gates completos:
-
-```bash
-cmake --preset dev
-cmake --build --preset dev
-ctest --preset dev
-
-cargo test --manifest-path crates/haldx-tools/Cargo.toml
-
-scripts/format.sh --check
-scripts/lint.sh
-scripts/check.sh
-```
-
-`scripts/check.sh` ejecuta configuración, build, tests, lint y tests Rust.
 
 ## Reglas de diseño
 
