@@ -131,7 +131,7 @@ fi
 
 [[ -f "$build_dir/CMakeCache.txt" ]] ||
     die "no CMake build found at $build_dir
-       run: ./scripts/bootstrap.sh
+       run: ./scripts/prepare.sh
        or:  cmake --preset release && cmake --build --preset release"
 [[ -x "$build_dir/bin/haldx" ]] ||
     die "haldx is not built at $build_dir/bin/haldx

@@ -15,10 +15,10 @@ run_tests=false
 
 usage() {
     cat <<'USAGE'
-usage: scripts/bootstrap.sh [options]
+usage: scripts/prepare.sh [options]
 
-Instala las librerías de compilación según el sistema operativo, compila haldx
-con el preset Release y lo instala en un prefijo.
+Prepara haldx: instala las librerías de compilación según el sistema
+operativo, compila con el preset Release y lo instala en un prefijo.
 
 Opciones:
   --prefix DIR          prefijo de instalación (default: ../haldx-install)
@@ -33,12 +33,12 @@ USAGE
 }
 
 die() {
-    echo "haldx bootstrap: $*" >&2
+    echo "haldx prepare: $*" >&2
     exit 1
 }
 
 die_usage() {
-    echo "haldx bootstrap: $*" >&2
+    echo "haldx prepare: $*" >&2
     usage >&2
     exit 2
 }

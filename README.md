@@ -19,26 +19,26 @@ recompilador dinámico.
 
 ## Instalación
 
-Un solo comando: el bootstrap instala las dependencias del sistema según la
-distribución (Linux) o Homebrew (macOS), compila el preset `release` y lo
-instala en `../haldx-install`:
+Un solo comando: `scripts/prepare.sh` instala las dependencias del sistema
+según la distribución (Linux) o Homebrew (macOS), compila el preset `release`
+y lo instala en `../haldx-install`:
 
 ```bash
 git clone https://github.com/esfingex/haldx.git
 cd haldx
-./scripts/bootstrap.sh
+./scripts/prepare.sh
 ```
 
 Para habilitar el puente D3D9 → DXVK (necesario para cartuchos con player
 Linux), pasá los headers de DXVK Native o dejá que detecte el checkout vecino:
 
 ```bash
-./scripts/bootstrap.sh \
+./scripts/prepare.sh \
   --dxvk-include ../nfsu2-haldx/work/dxvk-native/usr/include/dxvk
 ```
 
 Opciones: `--prefix DIR`, `--skip-deps`, `--no-install`, `--test`, `--jobs N`
-(ver `./scripts/bootstrap.sh --help`).
+(ver `./scripts/prepare.sh --help`).
 
 Si ya tenés un build `release` y solo querés instalar o desinstalar en un
 prefijo propio:
@@ -52,7 +52,7 @@ prefijo propio:
 paquete CMake, herramientas de lift/parches y los CLIs Rust `haldx-forge` y
 `haldx-cartridge-check`; crea enlaces en `~/.local/bin` por defecto. Opciones:
 `--build-dir DIR`, `--link-bin DIR`, `--no-link-bin`, `--skip-tools`,
-`--uninstall [PREFIX]` (ver `./scripts/install.sh --help`). El bootstrap usa
+`--uninstall [PREFIX]` (ver `./scripts/install.sh --help`). `prepare.sh` usa
 este instalador al final. Los cartuchos lo consumen con
 `cmake -DCMAKE_PREFIX_PATH="$prefix"`.
 
