@@ -72,8 +72,7 @@ static inline bool isCriticalDeadlocked(uint32_t owner, uint32_t guestId) {
     }
     return false;
 }
-void enterCritical() {
-    uint32_t address=arg(0);
+void enterCriticalAddress(uint32_t address) {
     uint8_t* raw=static_cast<uint8_t*>(ptr(address,24));
     uint32_t lockCount=loadGuestU32(raw+4);
     uint32_t count=loadGuestU32(raw+8);
@@ -97,7 +96,6 @@ void enterCritical() {
             storeGuestU32(raw+8,count);
             storeGuestU32(raw+4,count-1);
             currentTrace().hold(address);
-            ret(0,1);
             return;
         }
         WaitScope scope("EnterCriticalSection",address);
@@ -114,7 +112,6 @@ void enterCritical() {
                 storeGuestU32(raw+8,count);
                 storeGuestU32(raw+4,count-1);
                 currentTrace().hold(address);
-                ret(0,1);
                 return;
             }
             checkGuestProgress();
@@ -126,15 +123,17 @@ void enterCritical() {
     storeGuestU32(raw+4,count-1);
     storeGuestU32(raw+12,guestThreadId);
     if(count==1)currentTrace().hold(address);
+}
+void enterCritical() {
+    enterCriticalAddress(arg(0));
     ret(0,1);
 }
-void leaveCritical() {
-    uint32_t address=arg(0);
+void leaveCriticalAddress(uint32_t address) {
     uint8_t* raw=static_cast<uint8_t*>(ptr(address,24));
     uint32_t count=loadGuestU32(raw+8);
     if(!count){
         NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"haldx","Unbalanced LeaveCriticalSection on %08x, ignoring to prevent halt",address);
-        ret(0,1);return;
+        return;
     }
     if(!bypassedCriticals.empty()){
         auto itList=bypassedCriticals.find(guestThreadId);
@@ -146,7 +145,6 @@ void leaveCritical() {
                 storeGuestU32(raw+8,count);
                 storeGuestU32(raw+4,count-1);
                 currentTrace().release(address);
-                ret(0,1);
                 return;
             }
         }
@@ -164,6 +162,9 @@ void leaveCritical() {
         if(!pendingCriticalDeletes.empty()&&pendingCriticalDeletes.erase(address))
             criticalSections.erase(address);
     }
+}
+void leaveCritical() {
+    leaveCriticalAddress(arg(0));
     ret(0,1);
 }
 void deleteCritical() {
