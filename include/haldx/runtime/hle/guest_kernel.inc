@@ -6,8 +6,16 @@ uint32_t processErrorMode{};
 void setErrorMode(){uint32_t old=processErrorMode;processErrorMode=arg(0);ret(old,1);}
 std::array<bool,1088> tlsUsed{};
 thread_local std::array<uint32_t,1088> tlsValues{};
-std::map<uint32_t,std::shared_ptr<std::recursive_mutex>> criticalSections;
+// The guest scheduler is cooperative (one guest thread holds the machine at a
+// time), so the RTL_CRITICAL_SECTION fields in guest memory are the source of
+// truth. The old std::recursive_mutex + std::map lookup on every enter/leave
+// showed up as ~35% of a long load frame in the guest profiler; keep the map
+// only as lifecycle bookkeeping (tests/deferred delete) and use the memory
+// fast path below.
+std::map<uint32_t,bool> criticalSections;
 std::map<uint32_t,bool> pendingCriticalDeletes;
+inline uint32_t loadGuestU32(const uint8_t* p){uint32_t v;std::memcpy(&v,p,4);return v;}
+inline void storeGuestU32(uint8_t* p,uint32_t v){std::memcpy(p,&v,4);}
 uint32_t ansiString(const std::string& value) {
     auto address=allocate(static_cast<uint32_t>(value.size()+1));
     std::memcpy(ptr(address,value.size()+1),value.c_str(),value.size()+1); return address;
@@ -38,7 +46,7 @@ void tlsSet() {uint32_t i=arg(0); if(i>=tlsUsed.size()||!tlsUsed[i]){lastError=8
 void initCritical(uint32_t address,uint32_t spin) {
     if(criticalSections.count(address)&&read32(address+8))throw GuestStop("Reinitializing active critical section");
     pendingCriticalDeletes.erase(address);
-    criticalSections[address]=std::make_shared<std::recursive_mutex>();
+    criticalSections[address]=true;
     std::memset(ptr(address,24),0,24); write32(address+4,UINT32_MAX); write32(address+20,spin);
 }
 void initializeCritical() {initCritical(arg(0),0);ret(0,1);}
@@ -65,90 +73,110 @@ static inline bool isCriticalDeadlocked(uint32_t owner, uint32_t guestId) {
     return false;
 }
 void enterCritical() {
-    uint32_t address=arg(0); auto cs=criticalSections.find(address);
-    if(cs==criticalSections.end()){
+    uint32_t address=arg(0);
+    uint8_t* raw=static_cast<uint8_t*>(ptr(address,24));
+    uint32_t lockCount=loadGuestU32(raw+4);
+    uint32_t count=loadGuestU32(raw+8);
+    uint32_t owner=loadGuestU32(raw+12);
+    if(count==0&&lockCount!=0xFFFFFFFFu){
         NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"haldx","EnterCriticalSection on uninitialized %08x: auto-initializing",address);
-        criticalSections[address]=std::make_shared<std::recursive_mutex>();
-        write32(address+8,0);write32(address+4,-1);write32(address+12,0);
-        cs=criticalSections.find(address);
+        criticalSections[address]=true;
+        pendingCriticalDeletes.erase(address);
+        std::memset(raw,0,24);
+        lockCount=0xFFFFFFFFu;
+        storeGuestU32(raw+4,lockCount);
+        owner=0;
     }
-    auto mutex=cs->second;
-    // Contended: hand the machine over (the fair lock gives it to the waiting
-    // owner) instead of sleeping 1 ms per attempt; sleep only if it persists.
-    if(!mutex->try_lock()){
-        uint32_t initial_owner = read32(address + 12);
-        if (isCriticalDeadlocked(initial_owner, guestThreadId)) {
-            NFS_RUNTIME_LOG(ANDROID_LOG_WARN, "haldx",
+    if(count!=0&&owner!=guestThreadId){
+        if(isCriticalDeadlocked(owner,guestThreadId)){
+            NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"haldx",
                 "Breaking critical section deadlock cycle: thread %u waiting for %08x (owner=%u)",
-                guestThreadId, address, initial_owner);
+                guestThreadId,address,owner);
             bypassedCriticals[guestThreadId].push_back(address);
-            auto count = read32(address + 8) + 1;
-            write32(address + 8, count);
-            write32(address + 4, count - 1);
+            ++count;
+            storeGuestU32(raw+8,count);
+            storeGuestU32(raw+4,count-1);
             currentTrace().hold(address);
-            ret(0, 1);
+            ret(0,1);
             return;
         }
         WaitScope scope("EnterCriticalSection",address);
-        for(unsigned spins=0;!mutex->try_lock();++spins){
-            uint32_t cur_owner = read32(address + 12);
-            if (isCriticalDeadlocked(cur_owner, guestThreadId) || spins >= 400) {
-                NFS_RUNTIME_LOG(ANDROID_LOG_WARN, "haldx",
+        for(unsigned spins=0;;++spins){
+            count=loadGuestU32(raw+8);
+            owner=loadGuestU32(raw+12);
+            if(count==0||owner==guestThreadId)break;
+            if(isCriticalDeadlocked(owner,guestThreadId)||spins>=400){
+                NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"haldx",
                     "Breaking critical section %s: thread %u waiting for %08x (owner=%u, spins=%u)",
-                    (spins >= 400) ? "spin stall" : "deadlock cycle", guestThreadId, address, cur_owner, spins);
+                    (spins>=400)?"spin stall":"deadlock cycle",guestThreadId,address,owner,spins);
                 bypassedCriticals[guestThreadId].push_back(address);
-                auto count = read32(address + 8) + 1;
-                write32(address + 8, count);
-                write32(address + 4, count - 1);
+                ++count;
+                storeGuestU32(raw+8,count);
+                storeGuestU32(raw+4,count-1);
                 currentTrace().hold(address);
-                ret(0, 1);
+                ret(0,1);
                 return;
             }
             checkGuestProgress();
             yieldGuestMachine(spins<64?0:1);
         }
     }
-    cs=criticalSections.find(address);
-    if(cs==criticalSections.end()||cs->second!=mutex){
-        mutex->unlock();
-        NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"haldx","Critical section %08x deleted while waiting",address);
-        ret(0,1);return;
-    }
-    auto count=read32(address+8)+1; write32(address+8,count); write32(address+4,count-1); write32(address+12,guestThreadId);
+    ++count;
+    storeGuestU32(raw+8,count);
+    storeGuestU32(raw+4,count-1);
+    storeGuestU32(raw+12,guestThreadId);
     if(count==1)currentTrace().hold(address);
     ret(0,1);
 }
 void leaveCritical() {
-    uint32_t address=arg(0); auto cs=criticalSections.find(address); uint32_t count=read32(address+8);
-    if(cs==criticalSections.end()||!count){
+    uint32_t address=arg(0);
+    uint8_t* raw=static_cast<uint8_t*>(ptr(address,24));
+    uint32_t count=loadGuestU32(raw+8);
+    if(!count){
         NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"haldx","Unbalanced LeaveCriticalSection on %08x, ignoring to prevent halt",address);
         ret(0,1);return;
     }
-    auto itList = bypassedCriticals.find(guestThreadId);
-    if (itList != bypassedCriticals.end() && !itList->second.empty()) {
-        auto it = std::find(itList->second.begin(), itList->second.end(), address);
-        if (it != itList->second.end()) {
-            itList->second.erase(it);
-            write32(address + 8, --count);
-            write32(address + 4, count - 1);
-            currentTrace().release(address);
-            ret(0, 1);
-            return;
+    if(!bypassedCriticals.empty()){
+        auto itList=bypassedCriticals.find(guestThreadId);
+        if(itList!=bypassedCriticals.end()&&!itList->second.empty()){
+            auto it=std::find(itList->second.begin(),itList->second.end(),address);
+            if(it!=itList->second.end()){
+                itList->second.erase(it);
+                --count;
+                storeGuestU32(raw+8,count);
+                storeGuestU32(raw+4,count-1);
+                currentTrace().release(address);
+                ret(0,1);
+                return;
+            }
         }
     }
-    if(read32(address+12)!=guestThreadId){
-        NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"haldx","LeaveCriticalSection thread mismatch on %08x (owner=%u, current=%u)",address,read32(address+12),guestThreadId);
+    uint32_t owner=loadGuestU32(raw+12);
+    if(owner!=guestThreadId){
+        NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"haldx","LeaveCriticalSection thread mismatch on %08x (owner=%u, current=%u)",address,owner,guestThreadId);
     }
-    write32(address+8,--count);write32(address+4,count-1);if(!count){write32(address+12,0);currentTrace().release(address);}cs->second->unlock();
-    if(!count&&pendingCriticalDeletes.erase(address))criticalSections.erase(cs);
+    --count;
+    storeGuestU32(raw+8,count);
+    storeGuestU32(raw+4,count-1);
+    if(!count){
+        storeGuestU32(raw+12,0);
+        currentTrace().release(address);
+        if(!pendingCriticalDeletes.empty()&&pendingCriticalDeletes.erase(address))
+            criticalSections.erase(address);
+    }
     ret(0,1);
 }
 void deleteCritical() {
     uint32_t address=arg(0);
-    if(read32(address+8)){
-        NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"haldx","Deferring deletion of active guest critical section %08x owner=%u count=%u",address,read32(address+12),read32(address+8));
+    uint8_t* raw=static_cast<uint8_t*>(ptr(address,24));
+    uint32_t count=loadGuestU32(raw+8);
+    if(count){
+        NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"haldx","Deferring deletion of active guest critical section %08x owner=%u count=%u",address,loadGuestU32(raw+12),count);
         pendingCriticalDeletes[address]=true;
-    }else{criticalSections.erase(address);pendingCriticalDeletes.erase(address);}
+    }else{
+        criticalSections.erase(address);
+        pendingCriticalDeletes.erase(address);
+    }
     ret(0,1);
 }
 void startupInfo() {std::memset(ptr(arg(0),68),0,68);write32(arg(0),68);ret(0,1);}
