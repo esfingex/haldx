@@ -195,8 +195,8 @@ if $run_tests; then
 fi
 
 if ! $no_install; then
-    mkdir -p "$prefix"
-    cmake --install build/release --prefix "$prefix"
+    "$repo_root/scripts/install.sh" --prefix "$prefix" --build-dir build/release \
+        --no-link-bin
     echo "[haldx] instalado en: $prefix"
 fi
 echo "[haldx] listo"

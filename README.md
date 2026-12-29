@@ -41,6 +41,25 @@ vecino:
 Opciones útiles: `--skip-deps` (no instala paquetes del sistema), `--no-install`
 (solo compila), `--test` (corre `ctest --preset release`) y `--jobs N`.
 
+### Instalación y desinstalación
+
+`scripts/install.sh` instala un build Release ya compilado (`build/release`)
+como prefijo autocontenido: host `haldx`/`haldx-console`, librerías, headers,
+paquete CMake, herramientas de lift/parches y los CLIs Rust `haldx-forge` y
+`haldx-cartridge-check`. Por defecto enlaza los ejecutables en `~/.local/bin`
+para dejarlos disponibles en el `PATH`:
+
+```bash
+./scripts/install.sh --prefix ~/.local/share/haldx
+./scripts/install.sh --prefix ~/.local/share/haldx --uninstall
+```
+
+Opciones útiles: `--build-dir DIR` (árbol CMake alternativo), `--link-bin DIR`
+(directorio de enlaces), `--no-link-bin`, `--skip-tools` (no compila ni
+instala los CLIs Rust) y `--uninstall [PREFIX]`. El `scripts/bootstrap.sh`
+también delega la instalación final en este script. Tras instalar, los
+cartuchos la consumen con `cmake -DCMAKE_PREFIX_PATH="$prefix"`.
+
 ### Compilación manual
 
 Requisitos: CMake ≥ 3.22, Ninja, compilador C++20 (clang recomendado) y, para
