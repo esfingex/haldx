@@ -72,6 +72,13 @@ def main():
     work_dir = args.work_dir or os.path.join(project, profile.get("work_dir", "work"))
     gen_dir = args.gen_dir or os.path.join(project, profile.get("gen_dir", "gen"))
     config_dir = os.path.join(project, profile.get("config_dir", "config"))
+    try:
+        split_functions = int(profile.get("split_functions", "400"))
+        split_lines = int(profile.get("split_lines", "120000"))
+    except ValueError:
+        sys.exit("haldx lift: split_functions/split_lines must be integers")
+    if split_functions < 1 or split_lines < 0:
+        sys.exit("haldx lift: split_functions must be >= 1 and split_lines >= 0")
     work_dir = os.path.abspath(work_dir)
     gen_dir = os.path.abspath(gen_dir)
 
@@ -150,8 +157,8 @@ def main():
     shutil.rmtree(gen_dir, ignore_errors=True)
     os.makedirs(gen_dir, exist_ok=True)
     run([sys.executable, os.path.join(HERE, "run_lift.py"), "lift",
-         analysis, catalog, gen_dir, "--split", "400",
-         "--config-dir", config_dir], env=env)
+         analysis, catalog, gen_dir, "--split", str(split_functions),
+         "--split-lines", str(split_lines), "--config-dir", config_dir], env=env)
 
     with open(os.path.join(gen_dir, "lift_stats.json"), encoding="utf-8") as handle:
         stats = json.load(handle)

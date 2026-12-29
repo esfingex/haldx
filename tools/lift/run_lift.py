@@ -7,9 +7,9 @@
       function's BASIC BLOCK ranges, so lifting can re-decode without paying
       for the whole discovery again (it takes ~12 minutes on a full game executable).
 
-  run_lift.py lift  <analysis.exe> <catalog.json> <outdir> [--split N] [--names names.json] [--prefix P]
+  run_lift.py lift  <analysis.exe> <catalog.json> <outdir> [--split N] [--split-lines L] [--names names.json] [--prefix P]
       Lift every catalogued function with lift32.Lifter and write:
-        recomp_NNNN.c          the functions, N per file
+        recomp_NNNN.c          the functions, N per file or about L C lines
         recomp_funcs.h         declarations
         recomp_dispatch.c      sorted VA -> function table (binary search)
         recomp_imports.c       IAT slot VA -> "dll!name" (for crash trails)
@@ -90,7 +90,7 @@ def read_va_list(path):
     return out
 
 
-def cmd_lift(exe, catalog, outdir, split=400, names_path=None, prefix="", config_dir=None):
+def cmd_lift(exe, catalog, outdir, split=400, split_lines=120000, names_path=None, prefix="", config_dir=None):
     import pefile
     from lift32 import Lifter
     info = analyze_pe(exe)
@@ -127,10 +127,12 @@ def cmd_lift(exe, catalog, outdir, split=400, names_path=None, prefix="", config
     failed = []
     entries = []
     t0 = time.time()
-    chunk, idx, lines_total = [], 0, 0
+    chunk, idx, lines_total, chunk_lines = [], 0, 0, 0
+    if split_lines <= 0:
+        split_lines = 10**9
 
     def flush():
-        nonlocal chunk, idx, lines_total
+        nonlocal chunk, idx, lines_total, chunk_lines
         if not chunk:
             return
         p = os.path.join(outdir, f"{prefix}recomp_{idx:04d}.c")
@@ -142,6 +144,7 @@ def cmd_lift(exe, catalog, outdir, split=400, names_path=None, prefix="", config
             lines_total += body.count("\n")
         idx += 1
         chunk = []
+        chunk_lines = 0
 
     for n, fd in enumerate(fds):
         a = fd["address"]
@@ -173,8 +176,9 @@ def cmd_lift(exe, catalog, outdir, split=400, names_path=None, prefix="", config
         if names.get(a):
             code = f"/* {names[a]} */\n" + code
         chunk.append(code)
+        chunk_lines += code.count("\n") + 1
         entries.append(a)
-        if len(chunk) >= split:
+        if len(chunk) >= split or chunk_lines >= split_lines:
             flush()
             el = time.time() - t0
             print(f"[*] {n + 1}/{len(fds)} lifted ({el:.0f}s)", flush=True)
@@ -217,9 +221,10 @@ if __name__ == "__main__":
         cmd_catalog(a[1], a[2], a[3])
     elif a and a[0] == "lift":
         split = int(a[a.index("--split") + 1]) if "--split" in a else 400
+        split_lines = int(a[a.index("--split-lines") + 1]) if "--split-lines" in a else 120000
         names = a[a.index("--names") + 1] if "--names" in a else None
         prefix = a[a.index("--prefix") + 1] if "--prefix" in a else ""
         config_dir = a[a.index("--config-dir") + 1] if "--config-dir" in a else None
-        cmd_lift(a[1], a[2], a[3], split, names, prefix, config_dir)
+        cmd_lift(a[1], a[2], a[3], split, split_lines, names, prefix, config_dir)
     else:
         sys.exit(__doc__)
