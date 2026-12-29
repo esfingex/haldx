@@ -56,6 +56,11 @@ struct GameProfile {
     bool (*skip_file)(void* user, const std::string& requested_lower) = nullptr;
     void (*observe_file_read)(void* user, uint32_t handle, const std::string& probe_path,
                               uint64_t offset, size_t count) = nullptr;
+    // Optional timing hook for HLE file operations: op 0=open/resolve, 1=read,
+    // 2=write; bytes is the transferred count for read/write and ns the host
+    // time spent in the operation.
+    void (*observe_file_io)(void* user, int op, const std::string& path, uint64_t bytes,
+                            uint64_t ns) = nullptr;
     void (*clamp_registry_write)(void* user, const std::string& lower_name,
                                  std::vector<uint8_t>& bytes) = nullptr;
     bool (*persist_registry)(void* user, const std::string& lower_name) = nullptr;

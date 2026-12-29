@@ -86,6 +86,15 @@ inline void fileReadProbe(uint32_t handle,ssize_t count,uint64_t offset){
     auto it=filePathProbe.find(handle);if(it==filePathProbe.end())return;
     profile.observe_file_read(profile.user,handle,it->second,offset,count<0?0:size_t(count));
 }
+inline uint64_t fileIoNowNs(){
+    return (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+inline void fileIoReport(int op,const std::string& path,uint64_t bytes,uint64_t startNs){
+    const auto& profile=haldx::runtime::gameProfile();
+    if(profile.observe_file_io)
+        profile.observe_file_io(profile.user,op,path,bytes,fileIoNowNs()-startNs);
+}
 // The game skips its CD-drive check when the game folder holds a file named
 // "foobar" (its developer switch, 0x0057CAC0("foobar")). Copies made without
 // it showed the insert-disc MessageBoxA. Present it as an empty file when
@@ -120,10 +129,12 @@ bool crossRegionCarProbe(const std::filesystem::path& path){
     return profile.is_expected_missing_path(profile.user,relative);
 }
 void createFile(){
+    const uint64_t ioStart=fileIoNowNs();
     {
         const auto& profile=haldx::runtime::gameProfile();
         std::string requested=lower(guestString(arg(0)));
         if(profile.skip_file&&profile.skip_file(profile.user,requested)){
+            fileIoReport(0,requested,0,ioStart);
             lastError=2;ret(UINT32_MAX,7);return;
         }
     }
@@ -133,6 +144,7 @@ void createFile(){
     std::error_code ecExists;
     bool existed=std::filesystem::exists(path,ecExists);
     int descriptor=disposition==3&&!(access&0x40000000u)&&discCheckSwitch(path) ? ::open("/dev/null",O_RDONLY|O_CLOEXEC) : ::open(path.c_str(),options|O_CLOEXEC,0600);
+    fileIoReport(0,path.filename().string(),0,ioStart);
     NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"haldx","Guest file %s access=%x disposition=%u flags=%x",path.filename().string().c_str(),access,disposition,flags);
     if(descriptor<0){const int failure=errno;lastError=fileError();
         const bool expectedMissing= failure==ENOENT&&readOnlyProbe(access,disposition)&&crossRegionCarProbe(path);
@@ -147,13 +159,18 @@ inline void fileEofProbe(uint32_t handle,uint64_t offset){
         NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"haldx","Guest file handle %08x reached EOF at offset %llu (stream end?)",handle,(unsigned long long)offset);
 }
 void readFile(){
+    const uint64_t ioStart=fileIoNowNs();
     auto file=fileHandles.find(arg(0));if(file==fileHandles.end()){lastError=6;ret(0,5);return;}
+    const auto probeIt=filePathProbe.find(arg(0));
+    const std::string ioPath=probeIt==filePathProbe.end()?std::string("?"):probeIt->second;
+    auto reportRead=[&](ssize_t n){fileIoReport(1,ioPath,n>0?uint64_t(n):0,ioStart);};
     uint32_t ov=arg(4);
     if(arg(3))write32(arg(3),0);
     ssize_t count;
     if(ov && memory && memory->readable(ov,20)){
         uint64_t off=uint64_t(read32(ov+8))|(uint64_t(read32(ov+12))<<32);
         do{count=::pread(file->second,ptr(arg(1),arg(2)),arg(2),off_t(off));}while(count<0&&errno==EINTR);
+        reportRead(count);
         if(count<0){lastError=fileError();ret(0,5);return;}
         if(arg(3))write32(arg(3),count);
         write32(ov+0,0);
@@ -165,6 +182,7 @@ void readFile(){
         ret(1,5);return;
     }
     do{count=::read(file->second,ptr(arg(1),arg(2)),arg(2));}while(count<0&&errno==EINTR);
+    reportRead(count);
     if(count<0){lastError=fileError();ret(0,5);return;}if(arg(3))write32(arg(3),count);
     if(count==0)fileEofProbe(arg(0),0);
     fileReadProbe(arg(0),count,0);
