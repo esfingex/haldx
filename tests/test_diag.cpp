@@ -58,6 +58,8 @@ int main() {
     haldx_diag_config bad{};
     bad.struct_size = 0;
     HALDX_CHECK(haldx_diag_init(&bad) == HALDX_ERR_INVALID_ARGUMENT);
+    uint32_t guest_func_slot = 0x004a5678U;
+    HALDX_CHECK(haldx_diag_set_guest_func(&guest_func_slot) == HALDX_ERR_UNSUPPORTED);
 
     const std::string root = makeTempDir("basic");
     const std::string log_path = root + "/action.log";
@@ -83,6 +85,8 @@ int main() {
     guest.host_size = 0x1000U;
     guest.guest_base = 0x400000U;
     HALDX_CHECK(haldx_diag_set_guest(&guest) == HALDX_OK);
+    HALDX_CHECK(haldx_diag_set_guest_func(&guest_func_slot) == HALDX_OK);
+    HALDX_CHECK(haldx_diag_set_guest_func(nullptr) == HALDX_OK);
 
     char snapshot[2048];
     const uint32_t needed = haldx_diag_snapshot(snapshot, sizeof(snapshot));
@@ -105,6 +109,7 @@ int main() {
     haldx_diag_shutdown();
     HALDX_CHECK(haldx_diag_event_count() == 0);
     HALDX_CHECK(haldx_diag_set_guest(&guest) == HALDX_ERR_UNSUPPORTED);
+    HALDX_CHECK(haldx_diag_set_guest_func(&guest_func_slot) == HALDX_ERR_UNSUPPORTED);
     HALDX_CHECK(haldx_diag_snapshot(snapshot, sizeof(snapshot)) == 0);
 
     std::error_code error;
@@ -140,6 +145,10 @@ int main() {
         if (haldx_diag_set_guest(&child_guest) != HALDX_OK) {
             ::_exit(3);
         }
+        uint32_t child_guest_func = 0x004a1234U;
+        if (haldx_diag_set_guest_func(&child_guest_func) != HALDX_OK) {
+            ::_exit(5);
+        }
         haldx_diag_emit(HALDX_LOG_INFO, "pause", "before crash");
         volatile int* invalid = reinterpret_cast<volatile int*>(0x1234U);
         *invalid = 1;
@@ -157,6 +166,13 @@ int main() {
     HALDX_CHECK(crash.find("fault_addr=0x1234") != std::string::npos);
     HALDX_CHECK(crash.find("guest_fault=") != std::string::npos);
     HALDX_CHECK(crash.find("guest=gfake") != std::string::npos);
+    HALDX_CHECK(crash.find("guest_func=0x4a1234") != std::string::npos);
+    HALDX_CHECK(crash.find("host_pc=0x") != std::string::npos);
+    HALDX_CHECK(crash.find("host_backtrace=") != std::string::npos);
+    HALDX_CHECK(crash.find("host_backtrace=unavailable") == std::string::npos);
+    HALDX_CHECK(crash.find("host_maps:") != std::string::npos);
+    HALDX_CHECK(crash.find("map=0x") != std::string::npos);
+    HALDX_CHECK(crash.find("test_diag") != std::string::npos);
     HALDX_CHECK(crash.find("[INFO] pause: before crash") != std::string::npos);
     std::filesystem::remove_all(crash_root, error);
 #endif

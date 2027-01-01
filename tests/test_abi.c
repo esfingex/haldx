@@ -42,5 +42,6 @@ int main(void) {
     HALDX_CHECK(haldx_diag_event_count() == 0);
     HALDX_CHECK(haldx_diag_snapshot(NULL, 0) == 0);
     HALDX_CHECK(haldx_diag_set_guest(NULL) == HALDX_ERR_INVALID_ARGUMENT);
+    HALDX_CHECK(haldx_diag_set_guest_func(NULL) == HALDX_ERR_UNSUPPORTED);
     return 0;
 }

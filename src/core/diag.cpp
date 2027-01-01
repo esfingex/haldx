@@ -26,6 +26,12 @@
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
+#if defined(__linux__)
+#if __has_include(<execinfo.h>)
+#include <execinfo.h>
+#define HALDX_DIAG_HAVE_BACKTRACE 1
+#endif
+#endif
 #endif
 
 namespace {
@@ -58,6 +64,7 @@ uint64_t g_guest_host_base = 0;
 uint64_t g_guest_host_size = 0;
 uint64_t g_guest_base = 0;
 char g_guest_name[64]{};
+std::atomic<const uint32_t*> g_guest_func{nullptr};
 
 #if !defined(_WIN32)
 constexpr size_t kSignalCount = 5;
@@ -154,6 +161,7 @@ void resetStateLocked() {
     g_guest_host_size = 0;
     g_guest_base = 0;
     g_guest_name[0] = '\0';
+    g_guest_func.store(nullptr, std::memory_order_relaxed);
 }
 
 void clearEventsLocked() {
@@ -346,6 +354,182 @@ void writeEventDump(int fd) {
     }
 }
 
+uint32_t readGuestFunc() {
+    const uint32_t* slot = g_guest_func.load(std::memory_order_relaxed);
+    if (slot == nullptr) {
+        return 0U;
+    }
+#if defined(__GNUC__) || defined(__clang__)
+    return __atomic_load_n(slot, __ATOMIC_RELAXED);
+#else
+    return *slot;
+#endif
+}
+
+void writeHostBacktrace(int fd) {
+#if defined(HALDX_DIAG_HAVE_BACKTRACE)
+    constexpr int kMaxFrames = 16;
+    std::array<void*, kMaxFrames> frames{};
+    const int count = ::backtrace(frames.data(), kMaxFrames);
+    char line[512];
+    AsyncLine out{.data = line, .capacity = sizeof(line), .length = 0};
+    out.append("host_backtrace=");
+    if (count <= 0) {
+        out.append("unavailable\n");
+        out.flush(fd);
+        return;
+    }
+    for (int index = 0; index < count; ++index) {
+        if (index > 0) {
+            out.appendChar(' ');
+        }
+        out.appendHex(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(frames[index])));
+    }
+    out.appendChar('\n');
+    out.flush(fd);
+#else
+    constexpr char kUnavailable[] = "host_backtrace=unavailable\n";
+    writeAll(fd, kUnavailable, sizeof(kUnavailable) - 1);
+#endif
+}
+
+constexpr unsigned kMaxCrashMaps = 48;
+
+bool parseHexValue(const char*& cursor, const char* end, uint64_t& value) {
+    value = 0;
+    const char* start = cursor;
+    while (cursor < end) {
+        const char c = *cursor;
+        unsigned digit = 0;
+        if (c >= '0' && c <= '9') {
+            digit = static_cast<unsigned>(c - '0');
+        } else if (c >= 'a' && c <= 'f') {
+            digit = static_cast<unsigned>(c - 'a') + 10U;
+        } else {
+            break;
+        }
+        value = (value << 4U) | static_cast<uint64_t>(digit);
+        ++cursor;
+    }
+    return cursor != start;
+}
+
+void writeMapLine(int fd, const char* line, size_t length, uintptr_t pc, uint64_t fault_addr,
+                  unsigned& emitted) {
+    if (length == 0 || emitted >= kMaxCrashMaps) {
+        return;
+    }
+    const char* cursor = line;
+    const char* end = line + length;
+    uint64_t start = 0;
+    uint64_t finish = 0;
+    if (!parseHexValue(cursor, end, start) || cursor >= end || *cursor != '-') {
+        return;
+    }
+    ++cursor;
+    if (!parseHexValue(cursor, end, finish) || cursor >= end || *cursor != ' ') {
+        return;
+    }
+    while (cursor < end && *cursor == ' ') {
+        ++cursor;
+    }
+    if (end - cursor < 4) {
+        return;
+    }
+    const char* perms = cursor;
+    cursor += 4;
+    for (int field = 0; field < 3; ++field) {
+        while (cursor < end && *cursor == ' ') {
+            ++cursor;
+        }
+        const char* field_start = cursor;
+        while (cursor < end && *cursor != ' ') {
+            ++cursor;
+        }
+        if (cursor == field_start) {
+            return;
+        }
+    }
+    while (cursor < end && *cursor == ' ') {
+        ++cursor;
+    }
+    const char* path = cursor;
+    auto path_length = static_cast<size_t>(end - cursor);
+    if (path_length == 0) {
+        path = "[anon]";
+        path_length = 6;
+    }
+    const auto pc64 = static_cast<uint64_t>(pc);
+    const bool executable = perms[2] == 'x';
+    const bool holds_pc = pc != 0 && pc64 >= start && pc64 < finish;
+    const bool holds_fault = fault_addr != 0 && fault_addr >= start && fault_addr < finish;
+    if (!executable && !holds_pc && !holds_fault) {
+        return;
+    }
+    char output[640];
+    AsyncLine out{.data = output, .capacity = sizeof(output), .length = 0};
+    out.append("map=");
+    out.appendHex(start);
+    out.appendChar('-');
+    out.appendHex(finish);
+    out.appendChar(' ');
+    out.append(perms, 4);
+    out.appendChar(' ');
+    out.append(path, path_length);
+    out.appendChar('\n');
+    out.flush(fd);
+    ++emitted;
+}
+
+void writeHostMaps(int fd, uintptr_t pc, uint64_t fault_addr) {
+#if defined(__linux__)
+    const int maps_fd = ::open("/proc/self/maps", O_RDONLY | O_CLOEXEC);
+    if (maps_fd < 0) {
+        constexpr char kUnavailable[] = "host_maps=unavailable\n";
+        writeAll(fd, kUnavailable, sizeof(kUnavailable) - 1);
+        return;
+    }
+    constexpr char kHeader[] = "host_maps:\n";
+    writeAll(fd, kHeader, sizeof(kHeader) - 1);
+    char line[512];
+    size_t line_length = 0;
+    bool overflow = false;
+    unsigned emitted = 0;
+    char buffer[2048];
+    while (emitted < kMaxCrashMaps) {
+        const ssize_t count = ::read(maps_fd, buffer, sizeof(buffer));
+        if (count <= 0) {
+            break;
+        }
+        for (ssize_t index = 0; index < count && emitted < kMaxCrashMaps; ++index) {
+            const char c = buffer[index];
+            if (c == '\n') {
+                if (!overflow) {
+                    writeMapLine(fd, line, line_length, pc, fault_addr, emitted);
+                }
+                line_length = 0;
+                overflow = false;
+            } else if (!overflow) {
+                if (line_length + 1 < sizeof(line)) {
+                    line[line_length++] = c;
+                } else {
+                    overflow = true;
+                }
+            }
+        }
+    }
+    if (!overflow && emitted < kMaxCrashMaps) {
+        writeMapLine(fd, line, line_length, pc, fault_addr, emitted);
+    }
+    ::close(maps_fd);
+#else
+    (void)pc;
+    (void)fault_addr;
+    constexpr char kUnavailable[] = "host_maps=unavailable\n";
+    writeAll(fd, kUnavailable, sizeof(kUnavailable) - 1);
+#endif
+}
+
 void handleFatalSignal(int signal_number, siginfo_t* info, void* context) {
     if (g_in_handler != 0) {
         ::raise(signal_number);
@@ -408,7 +592,14 @@ void handleFatalSignal(int signal_number, siginfo_t* info, void* context) {
                 out.appendChar('\n');
             }
         }
+        if (g_guest_func.load(std::memory_order_relaxed) != nullptr) {
+            out.append("guest_func=");
+            out.appendHex(readGuestFunc());
+            out.appendChar('\n');
+        }
         out.flush(fd);
+        writeHostBacktrace(fd);
+        writeHostMaps(fd, pc, fault_addr);
         writeEventDump(fd);
         ::close(fd);
     }
@@ -539,6 +730,11 @@ haldx_status diagInit(const haldx_diag_config* config) {
 #if !defined(_WIN32)
         if ((flags & HALDX_DIAG_FLAG_INSTALL_SIGNALS) != 0U) {
             g_exe_base = executableBase();
+#if defined(HALDX_DIAG_HAVE_BACKTRACE)
+            // Resolve libgcc's unwinder before a fatal signal needs it.
+            void* warm_frame = nullptr;
+            (void)::backtrace(&warm_frame, 1);
+#endif
         }
 #endif
     }
@@ -588,6 +784,15 @@ void diagEmit(haldx_log_level level, const char* category, const char* message) 
             std::fflush(g_log);
         }
     }
+}
+
+haldx_status diagSetGuestFunc(const uint32_t* function_slot) {
+    std::scoped_lock lock(g_mutex);
+    if (!g_active) {
+        return HALDX_ERR_UNSUPPORTED;
+    }
+    g_guest_func.store(function_slot, std::memory_order_release);
+    return HALDX_OK;
 }
 
 haldx_status diagSetGuest(const haldx_diag_guest* guest) {
@@ -666,6 +871,14 @@ extern "C" HALDX_API void haldx_diag_emit(haldx_log_level level, const char* cat
 extern "C" HALDX_API haldx_status haldx_diag_set_guest(const haldx_diag_guest* guest) {
     try {
         return diagSetGuest(guest);
+    } catch (...) {
+        return HALDX_ERR_INTERNAL;
+    }
+}
+
+extern "C" HALDX_API haldx_status haldx_diag_set_guest_func(const uint32_t* function_slot) {
+    try {
+        return diagSetGuestFunc(function_slot);
     } catch (...) {
         return HALDX_ERR_INTERNAL;
     }

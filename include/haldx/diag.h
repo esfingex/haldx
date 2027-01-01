@@ -21,7 +21,8 @@ extern "C" {
 
 enum haldx_diag_flags {
     /* Install fatal-signal handlers that write crash-<pid>.txt with signal,
-     * fault address, host PC/offset, guest translation and the last events,
+     * fault address, host PC/offset, guest translation, guest last function,
+     * best-effort host backtrace, loaded module maps and the last events,
      * then re-raise with the default disposition so a core dump is still
      * produced. POSIX only; ignored on unsupported platforms. */
     HALDX_DIAG_FLAG_INSTALL_SIGNALS = 1u << 0,
@@ -59,6 +60,13 @@ HALDX_API void haldx_diag_emit(haldx_log_level level, const char* category, cons
  * crash summaries. Returns HALDX_ERR_UNSUPPORTED when diagnostics is not
  * initialized. name may be NULL. */
 HALDX_API haldx_status haldx_diag_set_guest(const haldx_diag_guest* guest);
+
+/* Registers a pointer to a 32-bit slot holding the guest function address
+ * currently executing (for example a cartridge's g_cur_func). The crash
+ * handler samples the slot without locking and writes guest_func=<hex>.
+ * Pass NULL to clear it. The slot must remain valid until cleared or until
+ * haldx_diag_shutdown(). Returns HALDX_ERR_UNSUPPORTED before init. */
+HALDX_API haldx_status haldx_diag_set_guest_func(const uint32_t* function_slot);
 
 /* Number of events emitted since the last init. */
 HALDX_API uint64_t haldx_diag_event_count(void);
