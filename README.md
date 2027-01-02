@@ -21,7 +21,7 @@ recompilador dinámico.
 
 Un solo comando: `scripts/prepare.sh` instala las dependencias del sistema
 según la distribución (Linux) o Homebrew (macOS), compila el preset `release`
-y lo instala en `../haldx-install`:
+y lo instala en `~/.local/share/haldx` (con enlaces en `~/.local/bin`):
 
 ```bash
 git clone https://github.com/esfingex/haldx.git
@@ -37,8 +37,11 @@ Linux), pasá los headers de DXVK Native o dejá que detecte el checkout vecino:
   --dxvk-include ../nfsu2-haldx/work/dxvk-native/usr/include/dxvk
 ```
 
-Opciones: `--prefix DIR`, `--skip-deps`, `--no-install`, `--test`, `--jobs N`
-(ver `./scripts/prepare.sh --help`).
+Opciones: `--prefix DIR`, `--skip-deps`, `--no-install`, `--no-link-bin`,
+`--test`, `--jobs N` (ver `./scripts/prepare.sh --help`). Por defecto
+`prepare.sh` instala en `~/.local/share/haldx` y llama a `install.sh` para
+crear los enlaces `haldx`, `haldx-console`, `haldx-forge` y
+`haldx-cartridge-check` en `~/.local/bin` (que debe estar en `PATH`).
 
 Si ya tenés un build `release` y solo querés instalar o desinstalar en un
 prefijo propio:
@@ -67,7 +70,7 @@ Para el puente D3D9 hace falta DXVK Native (headers y `libdxvk_d3d9`).
 CC=clang CXX=clang++ cmake --preset release \
   -DHALD_X_DXVK_INCLUDE_DIR=/ruta/a/dxvk-native/usr/include/dxvk
 cmake --build --preset release
-cmake --install build/release --prefix ../haldx-install
+cmake --install build/release --prefix ~/.local/share/haldx
 ```
 
 ```bash

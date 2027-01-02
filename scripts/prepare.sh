@@ -6,12 +6,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.." || exit 1
 repo_root=$PWD
 
-prefix="${HALD_X_INSTALL_PREFIX:-$repo_root/../haldx-install}"
+prefix="${HALD_X_INSTALL_PREFIX:-$HOME/.local/share/haldx}"
 dxvk_include="${HALD_X_DXVK_INCLUDE_DIR:-}"
 jobs="${HALD_X_JOBS:-}"
 skip_deps=false
 no_install=false
 run_tests=false
+no_link_bin=false
 
 usage() {
     cat <<'USAGE'
@@ -21,13 +22,14 @@ Prepara haldx: instala las librerías de compilación según el sistema
 operativo, compila con el preset Release y lo instala en un prefijo.
 
 Opciones:
-  --prefix DIR          prefijo de instalación (default: ../haldx-install)
+  --prefix DIR          prefijo de instalación (default: ~/.local/share/haldx)
   --dxvk-include DIR    headers de DXVK Native (para el puente D3D9; si existe
                         ../nfsu2-haldx/work/dxvk-native se detecta solo)
   --jobs N              paralelismo de compilación
   --skip-deps           no instala paquetes del sistema
   --no-install          compila pero no instala
   --test                corre ctest --preset release después de compilar
+  --no-link-bin         no crear enlaces simbólicos en ~/.local/bin
   -h, --help            muestra esta ayuda
 USAGE
 }
@@ -63,6 +65,7 @@ while (($#)); do
     --skip-deps) skip_deps=true; shift ;;
     --no-install) no_install=true; shift ;;
     --test) run_tests=true; shift ;;
+    --no-link-bin) no_link_bin=true; shift ;;
     -h | --help) usage; exit 0 ;;
     *) die_usage "unknown option: $1" ;;
     esac
@@ -195,8 +198,11 @@ if $run_tests; then
 fi
 
 if ! $no_install; then
-    "$repo_root/scripts/install.sh" --prefix "$prefix" --build-dir build/release \
-        --no-link-bin
+    install_args=(--prefix "$prefix" --build-dir build/release)
+    if $no_link_bin; then
+        install_args+=(--no-link-bin)
+    fi
+    "$repo_root/scripts/install.sh" "${install_args[@]}"
     echo "[haldx] instalado en: $prefix"
 fi
 echo "[haldx] listo"
