@@ -51,6 +51,8 @@ def main():
     parser.add_argument("--work-dir", default=None)
     parser.add_argument("--gen-dir", default=None)
     parser.add_argument("--reuse-catalog", action="store_true")
+    parser.add_argument("--jobs", type=int, default=None,
+                        help="parallel catalog workers (env HALDX_LIFT_JOBS, default min(cpu, 8))")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--check-only", action="store_true")
     args = parser.parse_args()
@@ -81,6 +83,14 @@ def main():
         sys.exit("haldx lift: split_functions must be >= 1 and split_lines >= 0")
     work_dir = os.path.abspath(work_dir)
     gen_dir = os.path.abspath(gen_dir)
+    jobs = args.jobs
+    if jobs is None:
+        try:
+            jobs = int(os.environ.get("HALDX_LIFT_JOBS", "") or 0)
+        except ValueError:
+            jobs = 0
+    if jobs <= 0:
+        jobs = min(os.cpu_count() or 1, 8)
 
     try:
         import capstone  # noqa: F401
@@ -150,7 +160,7 @@ def main():
         print(f"[lift] reusing {catalog}", flush=True)
     else:
         run([sys.executable, os.path.join(HERE, "run_lift.py"), "catalog",
-             analysis, all_seeds, catalog], env=env)
+             analysis, all_seeds, catalog, "--jobs", str(jobs)], env=env)
 
     if os.path.isdir(gen_dir) and os.listdir(gen_dir) and not args.force:
         sys.exit(f"haldx lift: {gen_dir} already exists; pass --force to regenerate it")

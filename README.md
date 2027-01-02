@@ -171,11 +171,14 @@ Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
 El flujo de trabajo alrededor de un juego es:
 
 1. **Lift local**: normalizar el ejecutable, escanear seeds de vtables/RTTI,
-   catalogar funciones y levantar el C con `pcrecomp` y sus parches. El C
-   generado y `work/` son locales y nunca se versionan. Los TUs de salida se
-   balancean por funciones y por líneas (`split_functions` / `split_lines` en
-   `lift.conf`, default 400 / 120000) para que la compilación paralela no
-   quede atada a un único archivo gigante.
+   catalogar funciones y levantar el C con `pcrecomp` y sus parches. La
+   catalogación usa workers en paralelo (`--jobs N` en `haldx_lift.py` /
+   `run_lift.py catalog`, o `HALDX_LIFT_JOBS`; default `min(CPU, 8)`) sin
+   cambiar el `catalog.json` resultante. El C generado y `work/` son locales y
+   nunca se versionan. Los TUs de salida se balancean por funciones y por
+   líneas (`split_functions` / `split_lines` en `lift.conf`, default 400 /
+   120000) para que la compilación paralela no quede atada a un único archivo
+   gigante.
 2. **Índice y auditoría**: `haldx-forge index --project <dir>` crea un índice
    estático en `work/forge/` (`symbols.tsv`, `xrefs.tsv`, `imports.tsv`,
    `unimplemented.tsv`, `map.md`, `tasks.md`, `findings.json`).
